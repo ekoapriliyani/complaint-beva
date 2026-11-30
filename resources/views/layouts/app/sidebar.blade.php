@@ -28,6 +28,15 @@
                     </flux:sidebar.item>
                 @endif
             </flux:sidebar.group>
+
+            @if (auth()->user()->hasDepartment('admin'))
+                <flux:sidebar.group :heading="__('Administrasi')" class="grid">
+                    <flux:sidebar.item icon="users" :href="route('users.index')"
+                        :current="request()->routeIs('users.*')" wire:navigate>
+                        {{ __('Manajemen User') }}
+                    </flux:sidebar.item>
+                </flux:sidebar.group>
+            @endif
         </flux:sidebar.nav>
 
         <flux:spacer />

@@ -2,309 +2,513 @@
 <html lang="id">
 
 <head>
-    <meta charset="utf-8">
-    <title>Form Complain - {{ $complaint->complaint_number }}</title>
+    <meta charset="UTF-8">
+    <title>Form Customer Complain - {{ $complaint->complaint_number }}</title>
     <style>
         @page {
-            margin: 15mm 15mm 15mm 15mm;
+            /* Margin bawah (32mm) memberi ruang aman agar kotak tanda tangan tidak menabrak footer */
+            margin: 12mm 18mm 32mm 18mm;
         }
 
         body {
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 10px;
-            color: #111;
+            font-size: 10pt;
+            color: #000000;
             line-height: 1.35;
+            margin: 0;
+            padding: 0;
         }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 8px;
-        }
-
-        th,
-        td {
-            border: 1px solid #222;
-            padding: 5px 6px;
-            vertical-align: top;
-        }
-
-        th {
-            background-color: #f0f2f5;
-            font-weight: bold;
-            text-align: left;
-        }
-
-        .no-border td {
-            border: none;
-            padding: 2px 4px;
-        }
-
-        .header-title {
-            font-size: 14px;
-            font-weight: bold;
+        /* Header Logo & Judul */
+        .header-logo {
             text-align: center;
-            letter-spacing: 0.5px;
-        }
-
-        .company-name {
-            font-size: 12px;
-            font-weight: bold;
-        }
-
-        .section-bar {
-            background-color: #1e293b;
-            color: #fff;
-            font-weight: bold;
-            padding: 4px 6px;
-            font-size: 10px;
-        }
-
-        .text-center {
-            text-align: center;
-        }
-
-        .text-right {
-            text-align: right;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 2px 6px;
-            border: 1px solid #333;
-            font-weight: bold;
-            font-size: 9px;
-            margin-right: 4px;
             margin-bottom: 2px;
         }
 
-        .box-area {
-            min-height: 40px;
-            white-space: pre-line;
+        .header-logo img {
+            height: 76px;
+            width: auto;
         }
 
-        .sign-box {
-            height: 55px;
+        .doc-title {
+            text-align: center;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 17pt;
+            font-weight: bold;
+            color: #000000;
+            letter-spacing: 0.5px;
+            margin: 2px 0 6px 0;
+            text-transform: uppercase;
+        }
+
+        .doc-number {
+            text-align: right;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 11pt;
+            color: #000000;
+            margin-bottom: 8px;
+            padding-right: 12px;
+        }
+
+        /* Tabel Metadata Atas dengan Border Tegas */
+        .meta-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 10.5pt;
+            table-layout: fixed;
+        }
+
+        .meta-table td {
+            border: 1.3px solid #000000;
+            padding: 3.5px 8px;
+            vertical-align: middle;
+        }
+
+        .meta-label {
+            white-space: nowrap;
+        }
+
+        /* Tabel Daftar Produk (Terletak sebelum Point A) */
+        .product-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 9.5pt;
+        }
+
+        .product-table th,
+        .product-table td {
+            border: 1.3px solid #000000;
+            padding: 4px 8px;
+            vertical-align: middle;
+        }
+
+        .product-table th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* Kotak Utama Konten (A - F & TTD) */
+        .main-box {
+            border: 1.5px solid #000000;
+            padding: 10px 16px 0 16px;
+        }
+
+        .section-block {
+            margin-bottom: 9px;
+            page-break-inside: avoid;
+        }
+
+        .section-title {
+            font-weight: bold;
+            font-size: 10pt;
+            margin-bottom: 3px;
+        }
+
+        .section-content {
+            padding-left: 16px;
+            min-height: 26px;
+            white-space: pre-line;
+            font-size: 9.5pt;
+        }
+
+        .sub-section {
+            padding-left: 16px;
+            margin-top: 5px;
+        }
+
+        .sub-title {
+            font-weight: bold;
+            font-size: 9.5pt;
+            margin-bottom: 2px;
+        }
+
+        .sub-content {
+            padding-left: 12px;
+            min-height: 20px;
+            white-space: pre-line;
+            font-size: 9.5pt;
+        }
+
+        /* Checkbox Standar Huruf V */
+        .checkbox-box {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 1.2px solid #000000;
+            text-align: center;
+            line-height: 12px;
+            font-size: 9pt;
+            font-weight: bold;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        .finance-row {
+            padding-left: 16px;
+            font-size: 9.5pt;
+            margin-bottom: 3px;
+        }
+
+        /* Kota & Tanggal (Rata Kiri di atas tabel TTD) */
+        .closing-date-row {
+            text-align: left;
+            margin-top: 10px;
+            margin-bottom: 5px;
+            font-size: 10pt;
+        }
+
+        /* Tabel Tanda Tangan (Full melebar ke tepi kotak utama) */
+        .signature-table {
+            width: calc(100% + 32px);
+            margin-left: -16px;
+            margin-right: -16px;
+            border-collapse: collapse;
+            font-size: 9pt;
+            text-align: center;
+            page-break-inside: avoid;
+        }
+
+        .signature-table>tbody>tr>th,
+        .signature-table>tbody>tr>td,
+        .signature-table>thead>tr>th {
+            border-top: 1.5px solid #000000;
+            border-right: 1.5px solid #000000;
+            padding: 4px 6px;
+        }
+
+        .signature-table>tbody>tr>th:last-child,
+        .signature-table>tbody>tr>td:last-child,
+        .signature-table>thead>tr>th:last-child {
+            border-right: none;
+        }
+
+        .signature-space {
+            height: 68px;
+            vertical-align: bottom;
+            padding-bottom: 5px !important;
+        }
+
+        .signature-role {
+            font-weight: normal;
+            background-color: #ffffff;
+            padding: 4px 6px !important;
+            font-size: 8.8pt;
+        }
+
+        /* Tabel dalam tanpa garis untuk kolom gabungan (QC & PPIC, Sales & Operation) */
+        .inner-sig-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .inner-sig-table td {
+            border: none !important;
+            padding: 0;
+            vertical-align: bottom;
+        }
+
+        .approved-badge {
+            font-size: 7pt;
+            color: #166534;
+            font-weight: bold;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .approver-name {
+            font-size: 8pt;
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        /* Footer Gambar: Mentok Kiri, Kanan, dan Bawah */
+        .footer-image {
+            position: fixed;
+            bottom: -32mm;
+            left: -18mm;
+            right: -18mm;
+            margin: 0;
+            padding: 0;
+        }
+
+        .footer-image img {
+            width: 100%;
+            height: auto;
+            display: block;
         }
     </style>
 </head>
 
 <body>
-
-    <!-- KOP DOKUMEN -->
-    <table>
-        <tr>
-            <td style="width: 65%;">
-                <div class="company-name">PT BEVANANDA MUSTIKA</div>
-                <div style="font-size: 9px; color: #444;">Wiremesh, Gabion &amp; Steel Wire Manufacturing</div>
-                <div class="header-title" style="margin-top: 8px;">FORM CUSTOMER COMPLAIN</div>
-            </td>
-            <td style="width: 35%; padding: 0;">
-                <table class="no-border" style="margin: 0;">
-                    <tr>
-                        <td style="width: 38%;">No. Dokumen</td>
-                        <td>: <strong>{{ $complaint->complaint_number }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td>Tanggal</td>
-                        <td>: {{ $complaint->created_at->format('d/m/Y') }}</td>
-                    </tr>
-                    <tr>
-                        <td>Status</td>
-                        <td>: <strong>{{ strtoupper($complaint->decision_status ?? 'PROSES') }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td>No. PO / SO</td>
-                        <td>: {{ $complaint->po_number ?? '-' }} / {{ $complaint->so_number ?? '-' }}</td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-    </table>
-
-    <!-- BAGIAN A: INFORMASI PELANGGAN & KELUHAN (SALES ADMIN) -->
-    <div class="section-bar">BAGIAN A — DATA PELANGGAN &amp; URAIAN KELUHAN (SALES ADMIN)</div>
-    <table>
-        <tr>
-            <th style="width: 22%;">Nama Customer</th>
-            <td style="width: 28%;">{{ $complaint->customer_name }}</td>
-            <th style="width: 22%;">Tanggal Terima Keluhan</th>
-            <td style="width: 28%;">
-                {{ optional($complaint->complaint_date)->format('d/m/Y') ?? $complaint->created_at->format('d/m/Y') }}
-            </td>
-        </tr>
-        <tr>
-            <th>Nama Project</th>
-            <td>{{ $complaint->project_name ?? '-' }}</td>
-            <th>No. PO / SO</th>
-            <td>{{ $complaint->po_number ?? '-' }} / {{ $complaint->so_number ?? '-' }}</td>
-        </tr>
-        <tr>
-            <th>Produk Terdampak</th>
-            <td colspan="3" style="padding: 0;">
-                <table style="margin: 0;">
-                    <tr>
-                        <th style="width: 8%; border-top: none; border-left: none;" class="text-center">No</th>
-                        <th style="width: 62%; border-top: none;">Tipe / Spesifikasi Produk</th>
-                        <th style="width: 15%; border-top: none;" class="text-right">Qty</th>
-                        <th style="width: 15%; border-top: none; border-right: none;" class="text-center">Satuan</th>
-                    </tr>
-                    @forelse($complaint->items as $idx => $item)
-                        <tr>
-                            <td style="border-left: none;" class="text-center">{{ $idx + 1 }}</td>
-                            <td>{{ $item->product_type }}</td>
-                            <td class="text-right">{{ number_format($item->qty, 0, ',', '.') }}</td>
-                            <td style="border-right: none;" class="text-center">{{ strtoupper($item->unit) }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="text-center" style="border-left: none; border-right: none;">-</td>
-                        </tr>
-                    @endforelse
-                </table>
-            </td>
-        </tr>
-        <tr>
-            <th>Uraian Keluhan</th>
-            <td colspan="3">
-                <div class="box-area">{{ $complaint->customer_complaint_desc ?? '-' }}</div>
-            </td>
-        </tr>
-        <tr>
-            <th>Hal yang Diminta</th>
-            <td colspan="3">
-                <div class="box-area">{{ $complaint->customer_request ?? '-' }}</div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- BAGIAN B & C: KLASIFIKASI & INVESTIGASI QC / PPIC -->
-    <div class="section-bar">BAGIAN B &amp; C — KLASIFIKASI &amp; ANALISA AKAR MASALAH (QC &amp; PPIC)</div>
-    <table>
-        <tr>
-            <th style="width: 22%;">Kategori Keluhan</th>
-            <td style="width: 28%;">
-                @forelse($complaint->categories as $cat)
-                    <span class="badge">[v] {{ $cat->name }}</span>
-                @empty
-                    -
-                @endforelse
-            </td>
-            <th style="width: 22%;">Faktor Problem (4M)</th>
-            <td style="width: 28%;">
-                @forelse($complaint->problemFactors as $prob)
-                    <span class="badge">[v] {{ $prob->name }}</span>
-                @empty
-                    -
-                @endforelse
-            </td>
-        </tr>
-        @if ($complaint->decision_status === 'ditolak')
-            <tr>
-                <th>Alasan Penolakan</th>
-                <td colspan="3">
-                    <div class="box-area">{{ $complaint->rejection_reason }}</div>
-                </td>
-            </tr>
-        @else
-            <tr>
-                <th>Fakta / Root Cause</th>
-                <td colspan="3">
-                    <div class="box-area">{{ $complaint->root_cause_fact ?? '-' }}</div>
-                </td>
-            </tr>
-            <tr>
-                <th>Kesimpulan</th>
-                <td colspan="3">
-                    <div class="box-area">{{ $complaint->conclusion ?? '-' }}</div>
-                </td>
-            </tr>
-        @endif
-    </table>
-
-    <!-- BAGIAN D & E: TINDAKAN KOREKSI & PENCEGAHAN -->
-    <div class="section-bar">BAGIAN D &amp; E — RENCANA TINDAKAN KOREKSI &amp; PENCEGAHAN</div>
-    <table>
-        <tr>
-            <th style="width: 22%;">Action Plan (Koreksi)</th>
-            <td colspan="3">
-                <div class="box-area">{{ $complaint->action_plan ?? '-' }}</div>
-            </td>
-        </tr>
-        <tr>
-            <th>Improvement (Pencegahan)</th>
-            <td colspan="3">
-                <div class="box-area">{{ $complaint->improvement_plan ?? '-' }}</div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- BAGIAN F: VERIFIKASI FINANCE -->
-    <div class="section-bar">BAGIAN F — VERIFIKASI ADMINISTRASI &amp; PEMBAYARAN (FINANCE)</div>
-    <table>
-        <tr>
-            <th style="width: 22%;">No. Invoice</th>
-            <td style="width: 28%;">{{ $complaint->invoice_number ?? '-' }}</td>
-            <th style="width: 22%;">Tanggal Pembayaran</th>
-            <td style="width: 28%;">
-                {{ $complaint->payment_date ? \Carbon\Carbon::parse($complaint->payment_date)->format('d/m/Y') : '-' }}
-            </td>
-        </tr>
-        <tr>
-            <th>Nilai Pembayaran</th>
-            <td>{{ $complaint->payment_amount ? 'Rp ' . number_format($complaint->payment_amount, 0, ',', '.') : '-' }}
-            </td>
-            <th>Est. Biaya Penyelesaian</th>
-            <td>{{ isset($complaint->resolution_cost) ? 'Rp ' . number_format($complaint->resolution_cost, 0, ',', '.') : '-' }}
-            </td>
-        </tr>
-        <tr>
-            <th>Catatan Finance</th>
-            <td colspan="3">{{ $complaint->finance_notes ?? '-' }}</td>
-        </tr>
-    </table>
-
-    <!-- OTORISASI / APPROVAL FORM COMPLAIN -->
-    <div class="section-bar">OTORISASI &amp; PERSETUJUAN FORM COMPLAIN</div>
     @php
-        $formApprovals = $complaint->approvals->where('document_type', 'form_complain');
+        $complainApprovals = $complaint->approvals->whereIn('document_type', ['form_complain', 'form_complaint', null]);
+        if ($complainApprovals->isEmpty()) {
+            $complainApprovals = $complaint->approvals;
+        }
+
+        $getApproval = function ($keyword) use ($complainApprovals) {
+            return $complainApprovals->first(function ($item) use ($keyword) {
+                return stripos($item->role_label, $keyword) !== false;
+            });
+        };
+
+        $appSalesAdmin = $getApproval('Sales Admin');
+        $appQc = $getApproval('Quality Control');
+        $appPpic = $getApproval('PPIC');
+        $appDirSales = $getApproval('Direktur Sales');
+        $appDirOps = $getApproval('Direktur Operation');
+        $appDirFin = $getApproval('Direktur Keuangan') ?? $getApproval('Finance');
+
+        // Ambil daftar item produk (mendukung relasi items atau products)
+        $productItems = $complaint->items ?? ($complaint->products ?? collect());
+
+        \Carbon\Carbon::setLocale('id');
+        $formattedDate = $complaint->complaint_date
+            ? \Carbon\Carbon::parse($complaint->complaint_date)->translatedFormat('d F Y')
+            : $complaint->created_at?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y');
     @endphp
-    <table>
+
+    <!-- 1. LOGO & JUDUL DOKUMEN -->
+    <div class="header-logo">
+        @if (file_exists(public_path('images/logo-beva.png')))
+            <img src="{{ public_path('images/logo-beva.png') }}" alt="Logo Bevananda">
+        @else
+            <strong style="font-size: 22pt; color: #000000;">BEVANANDA</strong>
+        @endif
+    </div>
+
+    <div class="doc-title">FORM CUSTOMER COMPLAIN</div>
+    <div class="doc-number">No : {{ $complaint->complaint_number }}</div>
+
+    <!-- 2. INFORMASI REFERENSI DOKUMEN (Tanpa Jenis Produk & No. Surat Jalan) -->
+    <table class="meta-table">
         <tr>
-            <th class="text-center">Dibuat Oleh (Sales Admin)</th>
-            <th class="text-center">Diinvestigasi (QC / PPIC)</th>
-            @foreach ($formApprovals as $app)
-                <th class="text-center">{{ $app->role_label ?? strtoupper($app->department ?? 'APPROVER') }}</th>
-            @endforeach
+            <td class="meta-label" style="width: 24%;">Nama Customer</td>
+            <td style="width: 32%;">: {{ $complaint->customer_name }}</td>
+            <td class="meta-label" style="width: 14%;">No. PO</td>
+            <td style="width: 30%;">: {{ $complaint->po_number ?? '' }}</td>
         </tr>
         <tr>
-            <td class="text-center">
-                <div class="sign-box"><br><em>Signed Electronically</em></div>
-                <strong>{{ $complaint->creator->name ?? '-' }}</strong><br>
-                <span style="font-size: 8px;">{{ $complaint->created_at->format('d/m/Y H:i') }}</span>
-            </td>
-            <td class="text-center">
-                <div class="sign-box"><br><em>{{ $complaint->investigator ? 'Signed Electronically' : 'Pending' }}</em>
-                </div>
-                <strong>{{ $complaint->investigator->name ?? '-' }}</strong><br>
-                <span style="font-size: 8px;">QC / PPIC</span>
-            </td>
-            @foreach ($formApprovals as $app)
-                <td class="text-center">
-                    <div class="sign-box">
-                        <br>
-                        @if ($app->status === 'approved')
-                            <strong>APPROVED</strong><br>
-                            <span style="font-size: 8px;">{{ optional($app->approved_at)->format('d/m/Y H:i') }}</span>
-                        @else
-                            <em>{{ strtoupper($app->status) }}</em>
-                        @endif
-                    </div>
-                    <strong>{{ $app->user->name ?? '-' }}</strong>
-                </td>
-            @endforeach
+            <td class="meta-label">Nama Project</td>
+            <td>: {{ $complaint->project_name ?? '' }}</td>
+            <td class="meta-label">No. SO</td>
+            <td>: {{ $complaint->so_number ?? '' }}</td>
         </tr>
     </table>
+
+    <!-- 3. TABEL DAFTAR PRODUK (Terletak Sebelum Point A) -->
+    <table class="product-table">
+        <thead>
+            <tr>
+                <th style="width: 8%;">No</th>
+                <th style="width: 72%; text-align: left;">Nama Produk</th>
+                <th style="width: 20%;">Qty</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($productItems as $index => $item)
+                <tr>
+                    <td style="text-align: center;">{{ $index + 1 }}</td>
+                    <td>{{ $item->product_type ?? ($item->product_name ?? ($item->name ?? '-')) }}</td>
+                    <td style="text-align: center;">
+                        {{ $item->qty ?? ($item->quantity ?? '-') }} {{ $item->unit ?? '' }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #555555;">- Tidak ada data produk -</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <!-- 4. KOTAK UTAMA ISI FORM COMPLAIN (POINT A - F) -->
+    <div class="main-box">
+        <!-- Point A: Keluhan Customer -->
+        <div class="section-block">
+            <div class="section-title">A. Keluhan Customer :</div>
+            <div class="section-content">{{ $complaint->customer_complaint_desc ?? '-' }}</div>
+
+            <div class="sub-section">
+                <div class="sub-title">Hal yang diminta customer :</div>
+                <div class="sub-content">{{ $complaint->customer_request ?? '-' }}</div>
+            </div>
+        </div>
+
+        <!-- Point B: Fakta (Root Cause) -->
+        <div class="section-block">
+            <div class="section-title">B. Fakta (Root Cause) :</div>
+            <div class="section-content">{{ $complaint->root_cause_fact ?? '-' }}</div>
+        </div>
+
+        <!-- Point C: Kesimpulan -->
+        <div class="section-block">
+            <div class="section-title">C. Kesimpulan :</div>
+            <div class="section-content">{{ $complaint->conclusion ?? '-' }}</div>
+        </div>
+
+        <!-- Point D: Action Plan -->
+        <div class="section-block">
+            <div class="section-title">D. Action Plan :</div>
+            <div class="section-content">{{ $complaint->action_plan ?? '-' }}</div>
+        </div>
+
+        <!-- Point E: Improvement -->
+        <div class="section-block">
+            <div class="section-title">E. Improvement :</div>
+            <div class="section-content">{{ $complaint->improvement_plan ?? ($complaint->improvement ?? '-') }}</div>
+        </div>
+
+        <!-- Point F: Financial Check -->
+        <div class="section-block" style="margin-bottom: 6px;">
+            <div class="section-title">F. Financial Check :</div>
+            <table style="width: 100%; border-collapse: collapse; margin-left: 16px; font-size: 9.5pt;">
+                <tr>
+                    <td style="width: 24%; padding: 2px 0; vertical-align: top;">No. Invoice</td>
+                    <td style="width: 76%; padding: 2px 0; vertical-align: top;">:
+                        {{ $complaint->invoice_number ?? '-' }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 0; vertical-align: top;">Nilai Pembayaran</td>
+                    <td style="padding: 2px 0; vertical-align: top;">:
+                        @if (isset($complaint->payment_amount) || isset($complaint->resolution_cost))
+                            Rp.
+                            {{ number_format($complaint->payment_amount ?? ($complaint->resolution_cost ?? 0), 0, ',', '.') }}
+                        @else
+                            -
+                        @endif
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 0; vertical-align: top;">Tanggal Pembayaran</td>
+                    <td style="padding: 2px 0; vertical-align: top;">:
+                        {{ !empty($complaint->payment_date) ? \Carbon\Carbon::parse($complaint->payment_date)->translatedFormat('d F Y') : '-' }}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding: 2px 0; vertical-align: top;">Keterangan Lainnya</td>
+                    <td style="padding: 2px 0; vertical-align: top;">: <span
+                            style="white-space: pre-line;">{{ trim($complaint->financial_notes ?? ($complaint->finance_note ?? ($complaint->other_notes ?? '-'))) }}</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Tempat & Tanggal (Rata Kiri di atas tabel TTD) -->
+        <div class="closing-date-row">
+            {{ $complaint->closing_city ?? 'Jakarta' }}, {{ $formattedDate }}
+        </div>
+
+        <!-- Tabel Otorisasi Tanda Tangan (4 Kolom Sesuai Gambar) -->
+        <table class="signature-table">
+            <thead>
+                <tr>
+                    <th style="width: 17%; font-weight: normal;">Dibuat oleh,</th>
+                    <th style="width: 27%; font-weight: normal;">Diperiksa oleh,</th>
+                    <th style="width: 36%; font-weight: normal;">Disetujui oleh,</th>
+                    <th style="width: 20%; font-weight: normal;">Diketahui oleh,</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <!-- Kolom 1: Sales Admin -->
+                    <td class="signature-space">
+                        @if ($appSalesAdmin && $appSalesAdmin->status === 'approved')
+                            <span class="approved-badge">APPROVED
+                                ({{ $appSalesAdmin->approved_at?->format('d/m/Y') }})</span>
+                            <span class="approver-name">{{ $appSalesAdmin->user?->name }}</span>
+                        @elseif ($complaint->user)
+                            <span class="approver-name">{{ $complaint->user->name }}</span>
+                        @endif
+                    </td>
+
+                    <!-- Kolom 2: Quality Control & PPIC -->
+                    <td class="signature-space">
+                        <table class="inner-sig-table">
+                            <tr>
+                                <td style="width: 55%; text-align: left; padding-left: 4px;">
+                                    @if ($appQc && $appQc->status === 'approved')
+                                        <span class="approved-badge">APPROVED
+                                            ({{ $appQc->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appQc->user?->name }}</span>
+                                    @endif
+                                </td>
+                                <td style="width: 45%; text-align: right; padding-right: 4px;">
+                                    @if ($appPpic && $appPpic->status === 'approved')
+                                        <span class="approved-badge">APPROVED
+                                            ({{ $appPpic->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appPpic->user?->name }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+
+                    <!-- Kolom 3: Direktur Sales & Direktur Operation -->
+                    <td class="signature-space">
+                        <table class="inner-sig-table">
+                            <tr>
+                                <td style="width: 50%; text-align: left; padding-left: 4px;">
+                                    @if ($appDirSales && $appDirSales->status === 'approved')
+                                        <span class="approved-badge">APPROVED
+                                            ({{ $appDirSales->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appDirSales->user?->name }}</span>
+                                    @endif
+                                </td>
+                                <td style="width: 50%; text-align: right; padding-right: 4px;">
+                                    @if ($appDirOps && $appDirOps->status === 'approved')
+                                        <span class="approved-badge">APPROVED
+                                            ({{ $appDirOps->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appDirOps->user?->name }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+
+                    <!-- Kolom 4: Direktur Keuangan -->
+                    <td class="signature-space">
+                        @if ($appDirFin && $appDirFin->status === 'approved')
+                            <span class="approved-badge">APPROVED
+                                ({{ $appDirFin->approved_at?->format('d/m/Y') }})</span>
+                            <span class="approver-name">{{ $appDirFin->user?->name }}</span>
+                        @endif
+                    </td>
+                </tr>
+                <tr>
+                    <td class="signature-role">Sales Admin</td>
+                    <td class="signature-role">
+                        <table class="inner-sig-table">
+                            <tr>
+                                <td style="width: 55%; text-align: left; padding-left: 2px;">Quality Control</td>
+                                <td style="width: 45%; text-align: right; padding-right: 2px;">PPIC</td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td class="signature-role">
+                        <table class="inner-sig-table">
+                            <tr>
+                                <td style="width: 50%; text-align: left; padding-left: 2px;">Direktur Sales</td>
+                                <td style="width: 50%; text-align: right; padding-right: 2px;">Direktur Operation</td>
+                            </tr>
+                        </table>
+                    </td>
+                    <td class="signature-role">Direktur Keuangan</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 5. FOOTER GAMBAR -->
+    @if (file_exists(public_path('images/footer.png')))
+        <div class="footer-image">
+            <img src="{{ public_path('images/footer.png') }}" alt="Footer Bevananda">
+        </div>
+    @endif
 </body>
 
 </html>
