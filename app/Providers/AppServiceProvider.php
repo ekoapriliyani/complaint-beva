@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -23,7 +27,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->configureDefaults();
+        Gate::before(function (User $user, string $ability) {
+            if ($user->hasDepartment('admin')) {
+                return true;
+            }
+
+            // Jika ability mengandung titik (format slug modul, misal: complaints.create)
+            if (str_contains($ability, '.')) {
+                return $user->canAccess($ability);
+            }
+
+            return null;
+        });
     }
 
     /**
@@ -37,14 +52,15 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
+        Password::defaults(
+            fn(): ?Password => app()->isProduction()
+                ? Password::min(12)
                 ->mixedCase()
                 ->letters()
                 ->numbers()
                 ->symbols()
                 ->uncompromised()
-            : null,
+                : null,
         );
     }
 }

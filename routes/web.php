@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\UserManagementController;
@@ -37,6 +38,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
     Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
+
+    // Manajemen Departemen & Hak Akses Modul
+    Route::get('/departments', [DepartmentController::class, 'index'])->name('departments.index');
+    Route::post('/departments', [DepartmentController::class, 'store'])->name('departments.store');
+    Route::put('/departments/{department}', [DepartmentController::class, 'update'])->name('departments.update');
+    Route::delete('/departments/{department}', [DepartmentController::class, 'destroy'])->name('departments.destroy');
+    Route::post('/departments/permissions', [DepartmentController::class, 'syncPermissions'])->name('departments.permissions.sync');
 });
 
 require __DIR__ . '/settings.php';

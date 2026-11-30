@@ -15,13 +15,15 @@
 
         <flux:sidebar.nav>
             <flux:sidebar.group :heading="__('Complaint Handling')" class="grid">
-                <flux:sidebar.item icon="clipboard-document-list" :href="route('complaints.index')"
-                    :current="request()->routeIs('complaints.index') || request()->routeIs('complaints.show')"
-                    wire:navigate>
-                    {{ __('Daftar Keluhan') }}
-                </flux:sidebar.item>
+                @if (auth()->user()->canAccess('complaints.view'))
+                    <flux:sidebar.item icon="clipboard-document-list" :href="route('complaints.index')"
+                        :current="request()->routeIs('complaints.index') || request()->routeIs('complaints.show')"
+                        wire:navigate>
+                        {{ __('Daftar Keluhan') }}
+                    </flux:sidebar.item>
+                @endif
 
-                @if (auth()->user()->hasDepartment('sales_admin'))
+                @if (auth()->user()->canAccess('complaints.create'))
                     <flux:sidebar.item icon="plus-circle" :href="route('complaints.create')"
                         :current="request()->routeIs('complaints.create')" wire:navigate>
                         {{ __('Input Keluhan Baru') }}
@@ -29,12 +31,21 @@
                 @endif
             </flux:sidebar.group>
 
-            @if (auth()->user()->hasDepartment('admin'))
+            @if (auth()->user()->canAccess('users.manage') || auth()->user()->canAccess('departments.manage'))
                 <flux:sidebar.group :heading="__('Administrasi')" class="grid">
-                    <flux:sidebar.item icon="users" :href="route('users.index')"
-                        :current="request()->routeIs('users.*')" wire:navigate>
-                        {{ __('Manajemen User') }}
-                    </flux:sidebar.item>
+                    @if (auth()->user()->canAccess('users.manage'))
+                        <flux:sidebar.item icon="users" :href="route('users.index')"
+                            :current="request()->routeIs('users.*')" wire:navigate>
+                            {{ __('Manajemen User') }}
+                        </flux:sidebar.item>
+                    @endif
+
+                    @if (auth()->user()->canAccess('departments.manage'))
+                        <flux:sidebar.item icon="building-office" :href="route('departments.index')"
+                            :current="request()->routeIs('departments.*')" wire:navigate>
+                            {{ __('Departemen & Hak Akses') }}
+                        </flux:sidebar.item>
+                    @endif
                 </flux:sidebar.group>
             @endif
         </flux:sidebar.nav>
@@ -46,7 +57,7 @@
             class="mx-2 mb-2 rounded-lg border border-zinc-200 bg-zinc-100 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800/80">
             <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Departemen Aktif</div>
             <div class="text-xs font-semibold uppercase text-zinc-800 dark:text-zinc-200">
-                {{ str_replace('_', ' ', auth()->user()->department) }}
+                {{ auth()->user()->departmentInfo?->name ?? str_replace('_', ' ', auth()->user()->department) }}
             </div>
             @if (auth()->user()->position)
                 <div class="truncate text-[11px] text-zinc-500">{{ auth()->user()->position }}</div>

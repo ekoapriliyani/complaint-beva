@@ -15,6 +15,8 @@ class ComplaintController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless(auth()->user()->canAccess('complaints.view'), 403, 'Anda tidak memiliki hak akses untuk melihat daftar keluhan.');
+
         $query = Complaint::with(['items', 'categories', 'problemFactors', 'creator'])->latest();
 
         if ($request->filled('status')) {
@@ -31,7 +33,7 @@ class ComplaintController extends Controller
 
     public function create(Request $request)
     {
-        abort_unless($request->user()->hasDepartment('sales_admin'), 403, 'Hanya Sales Admin yang dapat membuat keluhan baru.');
+        abort_unless(auth()->user()->canAccess('complaints.create'), 403, 'Anda tidak memiliki hak akses untuk membuat keluhan baru.');
 
         $nextNumber = Complaint::generateNumber();
         return view('complaints.create', compact('nextNumber'));

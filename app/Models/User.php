@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use App\Models\Department;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -73,5 +75,29 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         }
 
         return in_array($this->department, (array) $departments, true);
+    }
+
+    public function departmentInfo(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department', 'code');
+    }
+
+    /**
+     * Cek apakah user memiliki hak akses ke suatu modul berdasarkan departemennya.
+     */
+    public function canAccess(string $moduleSlug): bool
+    {
+        // Administrator otomatis memiliki akses penuh
+        if ($this->hasDepartment('admin')) {
+            return true;
+        }
+
+        $dept = $this->departmentInfo;
+
+        if (!$dept || !$dept->is_active) {
+            return false;
+        }
+
+        return $dept->modules()->where('slug', $moduleSlug)->exists();
     }
 }

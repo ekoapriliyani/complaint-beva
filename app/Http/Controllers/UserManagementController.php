@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,22 +15,15 @@ class UserManagementController extends Controller
      */
     private function availableDepartments(): array
     {
-        return [
-            'admin'              => 'Administrator (IT / System)',
-            'mr'                 => 'Management Representative (MR)',
-            'sales_admin'        => 'Sales Admin',
-            'qc'                 => 'Quality Control (QC)',
-            'ppic'               => 'PPIC',
-            'finance'            => 'Finance',
-            'director_sales'     => 'Direktur Sales',
-            'director_operation' => 'Direktur Operation',
-            'director_finance'   => 'Direktur Keuangan',
-        ];
+        return Department::where('is_active', true)
+            ->orderBy('name')
+            ->pluck('name', 'code')
+            ->toArray();
     }
 
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->hasDepartment('admin'), 403, 'Akses khusus Administrator.');
+        abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         $search = $request->input('search');
 
@@ -53,7 +47,7 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(auth()->user()->hasDepartment('admin'), 403, 'Akses khusus Administrator.');
+        abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         $validated = $request->validate([
             'name'       => 'required|string|max:255',
@@ -76,7 +70,7 @@ class UserManagementController extends Controller
 
     public function update(Request $request, User $user)
     {
-        abort_unless(auth()->user()->hasDepartment('admin'), 403, 'Akses khusus Administrator.');
+        abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         $validated = $request->validate([
             'name'       => 'required|string|max:255',
@@ -104,7 +98,7 @@ class UserManagementController extends Controller
 
     public function destroy(User $user)
     {
-        abort_unless(auth()->user()->hasDepartment('admin'), 403, 'Akses khusus Administrator.');
+        abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         if ($user->id === auth()->id()) {
             return back()->withErrors(['user' => 'Anda tidak dapat menghapus akun Anda sendiri yang sedang login.']);
