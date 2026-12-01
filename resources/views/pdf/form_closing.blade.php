@@ -423,7 +423,7 @@
                         <table class="inner-sig-table">
                             <tr>
                                 <td style="width: 50%; text-align: left; padding-left: 4px;">Direktur Sales</td>
-                                <td style="width: 50%; text-align: right; padding-right: 4px;">Direktur Operation</td>
+                                <td style="width: 50%; text-align: right; padding-right: 4px;">Operation Plant Head</td>
                             </tr>
                         </table>
                     </td>

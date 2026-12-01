@@ -10,25 +10,66 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 
 class ComplaintController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless(auth()->user()->canAccess('complaints.view'), 403, 'Anda tidak memiliki hak akses untuk melihat daftar keluhan.');
+        $perPage = (int) $request->input('per_page', 10);
+        if (! in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
 
-        $query = Complaint::with(['items', 'categories', 'problemFactors', 'creator'])->latest();
+        $query = Complaint::with(['items', 'categories', 'problemFactors'])
+            ->latest('complaint_date')
+            ->latest('id');
 
+        // 1. Pencarian Bebas (No. Dokumen, Customer, Project, PO, atau Nama Produk)
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+
+            $query->where(function ($q) use ($search) {
+                $q->where('complaint_number', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('project_name', 'like', "%{$search}%")
+                    ->orWhere('po_number', 'like', "%{$search}%")
+                    ->orWhereHas('items', function ($itemQuery) use ($search) {
+                        $itemQuery->where('product_type', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        // 2. Filter Status Alur Kerja
         if ($request->filled('status')) {
-            $query->where('workflow_status', $request->status);
+            $query->where('workflow_status', $request->input('status'));
         }
+
+        // 3. Filter Keputusan Keluhan
         if ($request->filled('decision')) {
-            $query->where('decision_status', $request->decision);
+            $query->where('decision_status', $request->input('decision'));
         }
 
-        $complaints = $query->paginate(15);
+        // 4. Filter Kategori Keluhan
+        if ($request->filled('category')) {
+            $query->whereHas('categories', function ($catQuery) use ($request) {
+                $catQuery->where('complaint_categories.id', $request->input('category'));
+            });
+        }
 
-        return view('complaints.index', compact('complaints'));
+        // 5. Filter Rentang Tanggal Complain
+        if ($request->filled('start_date')) {
+            $query->whereDate('complaint_date', '>=', $request->input('start_date'));
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('complaint_date', '<=', $request->input('end_date'));
+        }
+
+        // Pagination dengan mempertahankan seluruh parameter filter & search di URL
+        $complaints = $query->paginate($perPage)->withQueryString();
+        $categories = ComplaintCategory::orderBy('name')->get();
+
+        return view('complaints.index', compact('complaints', 'categories', 'perPage'));
     }
 
     public function create(Request $request)
@@ -491,5 +532,146 @@ class ComplaintController extends Controller
                 $complaint->update(['workflow_status' => 'waiting_approval']);
             }
         }
+    }
+
+    /**
+     * Helper cek apakah user adalah Administrator
+     */
+    protected function isAdmin($user): bool
+    {
+        return $user && strtolower((string) $user->department) === 'admin';
+    }
+
+    protected function canEditComplaint($user, Complaint $complaint): bool
+    {
+        if ($this->isAdmin($user)) {
+            return true;
+        }
+
+        $isLocked = in_array(strtolower((string) $complaint->workflow_status), ['closed', 'rejected'], true);
+
+        return ! $isLocked;
+    }
+
+    public function edit(Complaint $complaint)
+    {
+        abort_unless($this->canEditComplaint(auth()->user(), $complaint), 403, 'Dokumen yang sudah Closed/Rejected hanya dapat diedit oleh Administrator.');
+
+        $complaint->load(['items', 'categories', 'problemFactors']);
+
+        $categories = ComplaintCategory::orderBy('name')->get();
+        $problemFactors = ProblemFactor::orderBy('name')->get();
+
+        return view('complaints.edit', compact('complaint', 'categories', 'problemFactors'));
+    }
+
+    public function update(Request $request, Complaint $complaint)
+    {
+        abort_unless($this->canEditComplaint(auth()->user(), $complaint), 403, 'Anda tidak memiliki izin mengedit dokumen ini.');
+
+        $validated = $request->validate([
+            'customer_name'        => ['required', 'string', 'max:255'],
+            'project_name'         => ['nullable', 'string', 'max:255'],
+            'po_number'            => ['nullable', 'string', 'max:100'],
+            'complaint_date'       => ['required', 'date'],
+            'description'          => ['nullable', 'string'],
+            'categories'           => ['nullable', 'array'],
+            'categories.*'         => ['exists:complaint_categories,id'],
+            'problem_factors'      => ['nullable', 'array'],
+            'problem_factors.*'    => ['exists:problem_factors,id'],
+            'items'                => ['required', 'array', 'min:1'],
+            'items.*.id'           => ['nullable', 'integer'],
+            'items.*.product_type' => ['required', 'string', 'max:255'],
+            'items.*.qty'          => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit'         => ['required', 'string', 'max:50'],
+        ], [
+            'customer_name.required'        => 'Nama customer wajib diisi.',
+            'complaint_date.required'       => 'Tanggal complain wajib diisi.',
+            'items.required'                => 'Minimal harus ada 1 item produk.',
+            'items.*.product_type.required' => 'Jenis / nama produk wajib diisi.',
+            'items.*.qty.required'          => 'Jumlah (qty) produk wajib diisi.',
+            'items.*.unit.required'         => 'Satuan produk wajib diisi.',
+        ]);
+
+        DB::transaction(function () use ($validated, $complaint) {
+            $columns = Schema::getColumnListing('complaints');
+
+            $updateData = [
+                'customer_name'  => $validated['customer_name'],
+                'project_name'   => $validated['project_name'] ?? null,
+                'po_number'      => $validated['po_number'] ?? null,
+                'complaint_date' => $validated['complaint_date'],
+            ];
+
+            // Simpan uraian keluhan sesuai nama kolom yang tersedia di tabel complaints
+            foreach (['description', 'complaint_description', 'chronology', 'notes'] as $descCol) {
+                if (in_array($descCol, $columns, true)) {
+                    $updateData[$descCol] = $validated['description'] ?? null;
+                    break;
+                }
+            }
+
+            $complaint->update($updateData);
+
+            $complaint->categories()->sync($validated['categories'] ?? []);
+            $complaint->problemFactors()->sync($validated['problem_factors'] ?? []);
+
+            $keptIds = [];
+
+            foreach ($validated['items'] as $row) {
+                $itemPayload = [
+                    'product_type' => $row['product_type'],
+                    'qty'          => $row['qty'],
+                    'unit'         => $row['unit'],
+                ];
+
+                if (! empty($row['id'])) {
+                    $existingItem = $complaint->items()->where('id', $row['id'])->first();
+                    if ($existingItem) {
+                        $existingItem->update($itemPayload);
+                        $keptIds[] = $existingItem->id;
+                        continue;
+                    }
+                }
+
+                $newItem = $complaint->items()->create($itemPayload);
+                $keptIds[] = $newItem->id;
+            }
+
+            $complaint->items()->whereNotIn('id', $keptIds)->delete();
+        });
+
+        return redirect()
+            ->route('complaints.index')
+            ->with('success', "Data complain {$complaint->complaint_number} berhasil diperbarui.");
+    }
+
+    public function destroy(Complaint $complaint)
+    {
+        abort_unless($this->isAdmin(auth()->user()), 403, 'Hanya Administrator yang diizinkan menghapus data complain.');
+
+        $docNumber = $complaint->complaint_number;
+
+        DB::transaction(function () use ($complaint) {
+            $complaint->categories()->detach();
+            $complaint->problemFactors()->detach();
+
+            foreach (['attachment', 'attachment_path', 'file_path', 'evidence_path'] as $fileCol) {
+                if (! empty($complaint->{$fileCol}) && Storage::disk('public')->exists($complaint->{$fileCol})) {
+                    Storage::disk('public')->delete($complaint->{$fileCol});
+                }
+            }
+
+            $complaint->items()->delete();
+            if (method_exists($complaint, 'approvals')) {
+                $complaint->approvals()->delete();
+            }
+
+            $complaint->delete();
+        });
+
+        return redirect()
+            ->route('complaints.index')
+            ->with('success', "Dokumen complain {$docNumber} berhasil dihapus permanen.");
     }
 }

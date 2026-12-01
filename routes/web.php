@@ -22,6 +22,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/', [ComplaintController::class, 'store'])->name('store');
         Route::get('/{complaint}', [ComplaintController::class, 'show'])->name('show');
 
+        // Route Edit & Delete Complain (otomatis menjadi complaints.edit, complaints.update, complaints.destroy)
+        Route::get('/{complaint}/edit', [ComplaintController::class, 'edit'])->name('edit');
+        Route::put('/{complaint}', [ComplaintController::class, 'update'])->name('update');
+        Route::delete('/{complaint}', [ComplaintController::class, 'destroy'])->name('destroy');
+
         Route::put('/{complaint}/investigate', [ComplaintController::class, 'investigate'])->name('investigate');
         Route::put('/{complaint}/finance', [ComplaintController::class, 'financeCheck'])->name('finance');
         Route::post('/{complaint}/approve/{approval}', [ComplaintController::class, 'approve'])->name('approve');

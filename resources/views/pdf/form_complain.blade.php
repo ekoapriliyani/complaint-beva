@@ -199,7 +199,7 @@
             font-size: 8.8pt;
         }
 
-        /* Tabel dalam tanpa garis untuk kolom gabungan (QC & PPIC, Sales & Operation) */
+        /* Tabel dalam tanpa garis untuk kolom gabungan (QC & Gudang, Sales & Operation) */
         .inner-sig-table {
             width: 100%;
             border-collapse: collapse;
@@ -274,14 +274,35 @@
 
 <body>
     @php
-        $complainApprovals = $complaint->approvals->whereIn('document_type', ['form_complain', 'form_complaint', null]);
+        $complainApprovals = $complaint->approvals->filter(function ($item) {
+            return in_array(
+                strtolower((string) $item->document_type),
+                ['', 'form_complain', 'form_complaint', 'complain', 'complaint'],
+                true,
+            );
+        });
+
         if ($complainApprovals->isEmpty()) {
             $complainApprovals = $complaint->approvals;
         }
 
-        $getApproval = function ($keyword) use ($complainApprovals) {
-            return $complainApprovals->first(function ($item) use ($keyword) {
-                return stripos($item->role_label, $keyword) !== false;
+        $getApproval = function (array $keywords, array $excludes = []) use ($complainApprovals) {
+            return $complainApprovals->first(function ($item) use ($keywords, $excludes) {
+                $label = (string) $item->role_label;
+
+                foreach ($excludes as $exclude) {
+                    if (stripos($label, $exclude) !== false) {
+                        return false;
+                    }
+                }
+
+                foreach ($keywords as $keyword) {
+                    if (stripos($label, $keyword) !== false) {
+                        return true;
+                    }
+                }
+
+                return false;
             });
         };
 
@@ -294,12 +315,12 @@
             return file_exists($fullPath) ? $fullPath : null;
         };
 
-        $appSalesAdmin = $getApproval('Sales Admin');
-        $appQc = $getApproval('Quality Control');
-        $appPpic = $getApproval('PPIC');
-        $appDirSales = $getApproval('Direktur Sales');
-        $appDirOps = $getApproval('Direktur Operation');
-        $appDirFin = $getApproval('Direktur Keuangan') ?? $getApproval('Finance');
+        $appSalesAdmin = $getApproval(['Sales Admin']);
+        $appQc = $getApproval(['Quality Control', 'QC']);
+        $appGudang = $getApproval(['Gudang', 'Warehouse']);
+        $appDirSales = $getApproval(['Direktur Sales', 'Sales'], ['Sales Admin']);
+        $appDirOps = $getApproval(['Direktur Operation', 'Operation Plant Head', 'Operation', 'Operasional']);
+        $appDirFin = $getApproval(['Direktur Keuangan', 'Keuangan', 'Finance']);
 
         // Ambil daftar item produk (mendukung relasi items atau products)
         $productItems = $complaint->items ?? ($complaint->products ?? collect());
@@ -430,7 +451,7 @@
                 <tr>
                     <td style="padding: 2px 0; vertical-align: top;">Keterangan Lainnya</td>
                     <td style="padding: 2px 0; vertical-align: top;">: <span
-                            style="white-space: pre-line;">{{ trim($complaint->financial_notes ?? ($complaint->finance_note ?? ($complaint->other_notes ?? '-'))) }}</span>
+                            style="white-space: pre-line;">{{ filled($complaint->finance_notes) ? trim($complaint->finance_notes) : '-' }}</span>
                     </td>
                 </tr>
             </table>
@@ -469,7 +490,7 @@
                         @endif
                     </td>
 
-                    <!-- Kolom 2: Quality Control & PPIC -->
+                    <!-- Kolom 2: Quality Control & Gudang -->
                     <td class="signature-space">
                         <table class="inner-sig-table">
                             <tr>
@@ -484,13 +505,14 @@
                                     @endif
                                 </td>
                                 <td style="width: 45%; text-align: right; padding-right: 4px;">
-                                    @if ($appPpic && $appPpic->status === 'approved')
-                                        @if ($sig = $getSigPath($appPpic->user))
-                                            <img src="{{ $sig }}" alt="TTD PPIC" class="signature-img-right">
+                                    @if ($appGudang && $appGudang->status === 'approved')
+                                        @if ($sig = $getSigPath($appGudang->user))
+                                            <img src="{{ $sig }}" alt="TTD Gudang"
+                                                class="signature-img-right">
                                         @endif
                                         <span class="approved-badge">
-                                            ({{ $appPpic->approved_at?->format('d/m/Y') }})</span>
-                                        <span class="approver-name">{{ $appPpic->user?->name }}</span>
+                                            ({{ $appGudang->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appGudang->user?->name }}</span>
                                     @endif
                                 </td>
                             </tr>
@@ -545,7 +567,7 @@
                         <table class="inner-sig-table">
                             <tr>
                                 <td style="width: 55%; text-align: left; padding-left: 2px;">Quality Control</td>
-                                <td style="width: 45%; text-align: right; padding-right: 2px;">PPIC</td>
+                                <td style="width: 45%; text-align: right; padding-right: 2px;">Gudang</td>
                             </tr>
                         </table>
                     </td>
@@ -553,7 +575,8 @@
                         <table class="inner-sig-table">
                             <tr>
                                 <td style="width: 50%; text-align: left; padding-left: 2px;">Direktur Sales</td>
-                                <td style="width: 50%; text-align: right; padding-right: 2px;">Direktur Operation</td>
+                                <td style="width: 50%; text-align: right; padding-right: 2px;">Operation Plant Head
+                                </td>
                             </tr>
                         </table>
                     </td>
