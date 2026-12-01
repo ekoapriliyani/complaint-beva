@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
     @include('partials.head')
@@ -8,12 +8,20 @@
 <body class="min-h-screen bg-white dark:bg-zinc-800">
     <flux:sidebar sticky collapsible="mobile"
         class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+
         <flux:sidebar.header>
-            <x-app-logo :sidebar="true" href="{{ route('complaints.index') }}" wire:navigate />
+            <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
             <flux:sidebar.collapse class="lg:hidden" />
         </flux:sidebar.header>
 
         <flux:sidebar.nav>
+            <flux:sidebar.group :heading="__('Menu Utama')" class="grid">
+                <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')"
+                    wire:navigate>
+                    {{ __('Dashboard') }}
+                </flux:sidebar.item>
+            </flux:sidebar.group>
+
             <flux:sidebar.group :heading="__('Complaint Handling')" class="grid">
                 @if (auth()->user()->canAccess('complaints.view'))
                     <flux:sidebar.item icon="clipboard-document-list" :href="route('complaints.index')"
@@ -64,6 +72,15 @@
             @endif
         </div>
 
+        <!-- Toggle Tema (Light / Dark / System) -->
+        <div class="mx-2 mb-2">
+            <flux:radio.group x-data variant="segmented" x-model="$flux.appearance" size="sm" class="w-full">
+                <flux:radio value="light" icon="sun">Light</flux:radio>
+                <flux:radio value="dark" icon="moon">Dark</flux:radio>
+                <flux:radio value="system" icon="computer-desktop" aria-label="System Theme" />
+            </flux:radio.group>
+        </div>
+
         <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
     </flux:sidebar>
 
@@ -72,6 +89,13 @@
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
         <flux:spacer />
+
+        <!-- Toggle Tema Cepat (Mobile) -->
+        <flux:button x-data x-on:click="$flux.dark = ! $flux.dark" variant="subtle" size="sm" class="me-1"
+            aria-label="Toggle Dark Mode">
+            <flux:icon.sun x-show="$flux.dark" x-cloak class="size-4" />
+            <flux:icon.moon x-show="! $flux.dark" class="size-4" />
+        </flux:button>
 
         <flux:dropdown position="top" align="end">
             <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />

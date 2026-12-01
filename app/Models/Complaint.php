@@ -81,4 +81,10 @@ class Complaint extends Model
 
         return sprintf('%03d/BM/CC/%s/%d', $lastCount, $monthRoman, $year);
     }
+
+    // Jika kolom di tabel complaints adalah user_id:
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 }

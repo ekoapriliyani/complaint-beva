@@ -115,16 +115,16 @@
 
         /* Bagian B: Improvement */
         .improvement-content {
-            min-height: 160px;
+            min-height: 150px;
             padding-left: 16px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             white-space: pre-line;
             font-size: 10.5pt;
         }
 
         /* Kalimat Penutup Case */
         .closing-statement {
-            margin: 18px 0 22px 0;
+            margin: 16px 0 20px 0;
             font-size: 10.5pt;
             line-height: 1.5;
         }
@@ -144,6 +144,7 @@
             border-collapse: collapse;
             font-size: 10pt;
             text-align: center;
+            page-break-inside: avoid;
         }
 
         .signature-table>tbody>tr>th,
@@ -161,7 +162,7 @@
         }
 
         .signature-space {
-            height: 75px;
+            height: 78px;
             vertical-align: bottom;
             padding-bottom: 6px !important;
         }
@@ -184,29 +185,55 @@
             vertical-align: bottom;
         }
 
+        /* Gambar Tanda Tangan PNG */
+        .signature-img {
+            display: block;
+            height: 38px;
+            width: auto;
+            max-width: 105px;
+            object-fit: contain;
+            margin: 0 auto 2px auto;
+        }
+
+        .signature-img-left {
+            display: block;
+            height: 38px;
+            width: auto;
+            max-width: 100px;
+            object-fit: contain;
+            margin: 0 auto 2px 0;
+        }
+
+        .signature-img-right {
+            display: block;
+            height: 38px;
+            width: auto;
+            max-width: 100px;
+            object-fit: contain;
+            margin: 0 0 2px auto;
+        }
+
         .approved-badge {
-            font-size: 7.5pt;
+            font-size: 7pt;
             color: #166534;
             font-weight: bold;
             display: block;
-            margin-bottom: 2px;
+            margin-bottom: 1px;
         }
 
         .approver-name {
             font-size: 8.5pt;
             font-weight: bold;
             text-decoration: underline;
+            display: block;
         }
 
         /* Footer Gambar: Mentok Kiri, Kanan, dan Bawah */
         .footer-image {
             position: fixed;
             bottom: -32mm;
-            /* Sama dengan margin-bottom @page */
             left: -18mm;
-            /* Sama dengan margin-left @page */
             right: -18mm;
-            /* Sama dengan margin-right @page */
             margin: 0;
             padding: 0;
         }
@@ -226,6 +253,15 @@
             return $closingApprovals->first(function ($item) use ($keyword) {
                 return stripos($item->role_label, $keyword) !== false;
             });
+        };
+
+        // Helper untuk mengambil path lokal file TTD PNG jika tersedia
+        $getSigPath = function ($user) {
+            if (!$user || empty($user->signature_path)) {
+                return null;
+            }
+            $fullPath = storage_path('app/public/' . $user->signature_path);
+            return file_exists($fullPath) ? $fullPath : null;
         };
 
         $appQc = $getApproval('Quality Control');
@@ -332,6 +368,9 @@
                     <!-- Kolom 1: Quality Control -->
                     <td class="signature-space">
                         @if ($appQc && $appQc->status === 'approved')
+                            @if ($sig = $getSigPath($appQc->user))
+                                <img src="{{ $sig }}" alt="TTD QC" class="signature-img">
+                            @endif
                             <span class="approved-badge">APPROVED ({{ $appQc->approved_at?->format('d/m/Y') }})</span>
                             <span class="approver-name">{{ $appQc->user?->name }}</span>
                         @endif
@@ -343,6 +382,10 @@
                             <tr>
                                 <td style="width: 50%; text-align: left; padding-left: 6px;">
                                     @if ($appSales && $appSales->status === 'approved')
+                                        @if ($sig = $getSigPath($appSales->user))
+                                            <img src="{{ $sig }}" alt="TTD Dir. Sales"
+                                                class="signature-img-left">
+                                        @endif
                                         <span class="approved-badge">APPROVED
                                             ({{ $appSales->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appSales->user?->name }}</span>
@@ -350,6 +393,10 @@
                                 </td>
                                 <td style="width: 50%; text-align: right; padding-right: 6px;">
                                     @if ($appOps && $appOps->status === 'approved')
+                                        @if ($sig = $getSigPath($appOps->user))
+                                            <img src="{{ $sig }}" alt="TTD Dir. Operation"
+                                                class="signature-img-right">
+                                        @endif
                                         <span class="approved-badge">APPROVED
                                             ({{ $appOps->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appOps->user?->name }}</span>
@@ -362,6 +409,9 @@
                     <!-- Kolom 3: Direktur Keuangan -->
                     <td class="signature-space">
                         @if ($appFin && $appFin->status === 'approved')
+                            @if ($sig = $getSigPath($appFin->user))
+                                <img src="{{ $sig }}" alt="TTD Dir. Keuangan" class="signature-img">
+                            @endif
                             <span class="approved-badge">APPROVED ({{ $appFin->approved_at?->format('d/m/Y') }})</span>
                             <span class="approver-name">{{ $appFin->user?->name }}</span>
                         @endif

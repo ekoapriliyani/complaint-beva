@@ -104,4 +104,19 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
         return in_array($moduleSlug, $this->cachedModuleSlugs, true);
     }
+
+    public function getSignatureBase64Attribute(): ?string
+    {
+        if (! $this->signature_path) {
+            return null;
+        }
+
+        $fullPath = storage_path('app/public/' . $this->signature_path);
+
+        if (! file_exists($fullPath)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,' . base64_encode(file_get_contents($fullPath));
+    }
 }

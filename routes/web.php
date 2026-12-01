@@ -4,12 +4,17 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\UserManagementController;
+use App\Livewire\Dashboard;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn() => redirect()->route('complaints.index'))->name('home');
+Route::get('/', function () {
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
+});
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', fn() => redirect()->route('complaints.index'))->name('dashboard');
+    Route::get('/dashboard', Dashboard::class)->name('dashboard');
 
     Route::prefix('complaints')->name('complaints.')->group(function () {
         Route::get('/', [ComplaintController::class, 'index'])->name('index');

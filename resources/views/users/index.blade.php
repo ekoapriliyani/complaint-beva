@@ -2,9 +2,9 @@
     <div class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8" x-data="{
         openCreate: false,
         editModal: false,
-        editUser: { id: '', name: '', email: '', department: '' },
+        editUser: { id: '', name: '', email: '', department: '', signature_url: null, remove_signature: false },
         openEdit(user) {
-            this.editUser = { ...user };
+            this.editUser = { ...user, remove_signature: false };
             this.editModal = true;
         }
     }">
@@ -15,7 +15,7 @@
             <div>
                 <h1 class="text-xl font-bold text-gray-900 dark:text-white">Manajemen Pengguna &amp; Hak Akses</h1>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Kelola akun karyawan, departemen, dan wewenang persetujuan sistem Complaint Handling.
+                    Kelola akun karyawan, departemen, tanda tangan digital (PNG), dan wewenang persetujuan.
                 </p>
             </div>
 
@@ -49,7 +49,8 @@
                 Registrasi Akun Pengguna Baru
             </h2>
 
-            <form method="POST" action="{{ route('users.store') }}" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <form method="POST" action="{{ route('users.store') }}" enctype="multipart/form-data"
+                class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 @csrf
 
                 <div>
@@ -76,7 +77,12 @@
                     </select>
                 </div>
 
-                <div class="hidden md:block"></div>
+                <div>
+                    <label class="mb-1 block text-xs font-semibold">File Tanda Tangan (PNG Transparan, Maks.
+                        2MB)</label>
+                    <input type="file" name="signature" accept="image/png"
+                        class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                </div>
 
                 <div>
                     <label class="mb-1 block text-xs font-semibold">Password (Min. 6 karakter) *</label>
@@ -135,6 +141,7 @@
                             <th class="px-4 py-3">Nama Pengguna</th>
                             <th class="px-4 py-3">Email</th>
                             <th class="px-4 py-3">Departemen / Role</th>
+                            <th class="px-4 py-3">TTD Digital</th>
                             <th class="px-4 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
@@ -167,10 +174,27 @@
                                         {{ $departments[$user->department] ?? strtoupper($user->department ?? '-') }}
                                     </span>
                                 </td>
+                                <td class="px-4 py-3">
+                                    @if ($user->signature_path)
+                                        <div
+                                            class="inline-flex items-center rounded border border-gray-200 bg-white px-2 py-1 dark:border-zinc-700">
+                                            <img src="{{ asset('storage/' . $user->signature_path) }}"
+                                                alt="TTD {{ $user->name }}" class="h-7 w-auto object-contain">
+                                        </div>
+                                    @else
+                                        <span class="text-[11px] italic text-gray-400">Belum ada</span>
+                                    @endif
+                                </td>
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex items-center gap-2">
                                         <button type="button"
-                                            @click="openEdit({ id: {{ $user->id }}, name: @js($user->name), email: @js($user->email), department: @js($user->department) })"
+                                            @click="openEdit({
+                                                id: {{ $user->id }},
+                                                name: @js($user->name),
+                                                email: @js($user->email),
+                                                department: @js($user->department),
+                                                signature_url: @js($user->signature_path ? asset('storage/' . $user->signature_path) : null)
+                                            })"
                                             class="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                                             Edit
                                         </button>
@@ -191,7 +215,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-xs text-gray-500">
+                                <td colspan="6" class="px-4 py-8 text-center text-xs text-gray-500">
                                     Tidak ada data pengguna ditemukan.
                                 </td>
                             </tr>
@@ -207,7 +231,7 @@
             @endif
         </div>
 
-        <!-- Modal Edit User & Reset Password -->
+        <!-- Modal Edit User, TTD & Reset Password -->
         <div x-show="editModal" x-cloak
             class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div @click.away="editModal = false"
@@ -218,7 +242,8 @@
                         class="text-gray-400 hover:text-gray-600">&times;</button>
                 </div>
 
-                <form method="POST" :action="`{{ url('/users') }}/${editUser.id}`" class="space-y-4">
+                <form method="POST" :action="`{{ url('/users') }}/${editUser.id}`" enctype="multipart/form-data"
+                    class="space-y-4">
                     @csrf
                     @method('PUT')
 
@@ -241,6 +266,34 @@
                                 <option value="{{ $key }}">{{ $label }}</option>
                             @endforeach
                         </select>
+                    </div>
+
+                    <!-- Kelola TTD Digital PNG -->
+                    <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
+                        <label class="block text-xs font-semibold">Tanda Tangan Digital (PNG)</label>
+
+                        <template x-if="editUser.signature_url">
+                            <div
+                                class="flex items-center justify-between gap-3 rounded bg-gray-50 p-2 dark:bg-zinc-800">
+                                <div class="rounded border border-gray-200 bg-white px-2 py-1">
+                                    <img :src="editUser.signature_url" alt="Preview TTD"
+                                        class="h-10 w-auto object-contain">
+                                </div>
+                                <label class="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600">
+                                    <input type="checkbox" name="remove_signature" value="1"
+                                        x-model="editUser.remove_signature" class="rounded text-rose-600">
+                                    Hapus TTD saat ini
+                                </label>
+                            </div>
+                        </template>
+
+                        <div>
+                            <input type="file" name="signature" accept="image/png"
+                                class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                            <p class="mt-1 text-[11px] text-gray-500">
+                                Unggah file .png baru untuk mengganti tanda tangan (Maks. 2MB).
+                            </p>
+                        </div>
                     </div>
 
                     <div

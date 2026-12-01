@@ -187,7 +187,7 @@
         }
 
         .signature-space {
-            height: 68px;
+            height: 74px;
             vertical-align: bottom;
             padding-bottom: 5px !important;
         }
@@ -211,18 +211,47 @@
             vertical-align: bottom;
         }
 
+        /* Gambar Tanda Tangan PNG */
+        .signature-img {
+            display: block;
+            height: 36px;
+            width: auto;
+            max-width: 95px;
+            object-fit: contain;
+            margin: 0 auto 2px auto;
+        }
+
+        .signature-img-left {
+            display: block;
+            height: 36px;
+            width: auto;
+            max-width: 90px;
+            object-fit: contain;
+            margin: 0 auto 2px 0;
+        }
+
+        .signature-img-right {
+            display: block;
+            height: 36px;
+            width: auto;
+            max-width: 90px;
+            object-fit: contain;
+            margin: 0 0 2px auto;
+        }
+
         .approved-badge {
-            font-size: 7pt;
+            font-size: 6.5pt;
             color: #166534;
             font-weight: bold;
             display: block;
-            margin-bottom: 2px;
+            margin-bottom: 1px;
         }
 
         .approver-name {
             font-size: 8pt;
             font-weight: bold;
             text-decoration: underline;
+            display: block;
         }
 
         /* Footer Gambar: Mentok Kiri, Kanan, dan Bawah */
@@ -254,6 +283,15 @@
             return $complainApprovals->first(function ($item) use ($keyword) {
                 return stripos($item->role_label, $keyword) !== false;
             });
+        };
+
+        // Helper untuk mengambil path lokal file TTD PNG jika tersedia
+        $getSigPath = function ($user) {
+            if (!$user || empty($user->signature_path)) {
+                return null;
+            }
+            $fullPath = storage_path('app/public/' . $user->signature_path);
+            return file_exists($fullPath) ? $fullPath : null;
         };
 
         $appSalesAdmin = $getApproval('Sales Admin');
@@ -415,14 +453,19 @@
             </thead>
             <tbody>
                 <tr>
-                    <!-- Kolom 1: Sales Admin -->
+                    <!-- Kolom 1: Sales Admin (Otomatis dari User Pembuat Data) -->
                     <td class="signature-space">
-                        @if ($appSalesAdmin && $appSalesAdmin->status === 'approved')
-                            <span class="approved-badge">APPROVED
-                                ({{ $appSalesAdmin->approved_at?->format('d/m/Y') }})</span>
-                            <span class="approver-name">{{ $appSalesAdmin->user?->name }}</span>
-                        @elseif ($complaint->user)
-                            <span class="approver-name">{{ $complaint->user->name }}</span>
+                        @php
+                            $pembuat = $complaint->user ?? $complaint->creator;
+                        @endphp
+
+                        @if ($pembuat)
+                            @if ($sig = $getSigPath($pembuat))
+                                <img src="{{ $sig }}" alt="TTD {{ $pembuat->name }}" class="signature-img">
+                            @endif
+                            <span class="approved-badge">
+                                ({{ $complaint->created_at?->format('d/m/Y') }})</span>
+                            <span class="approver-name">{{ $pembuat->name }}</span>
                         @endif
                     </td>
 
@@ -432,14 +475,20 @@
                             <tr>
                                 <td style="width: 55%; text-align: left; padding-left: 4px;">
                                     @if ($appQc && $appQc->status === 'approved')
-                                        <span class="approved-badge">APPROVED
+                                        @if ($sig = $getSigPath($appQc->user))
+                                            <img src="{{ $sig }}" alt="TTD QC" class="signature-img-left">
+                                        @endif
+                                        <span class="approved-badge">
                                             ({{ $appQc->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appQc->user?->name }}</span>
                                     @endif
                                 </td>
                                 <td style="width: 45%; text-align: right; padding-right: 4px;">
                                     @if ($appPpic && $appPpic->status === 'approved')
-                                        <span class="approved-badge">APPROVED
+                                        @if ($sig = $getSigPath($appPpic->user))
+                                            <img src="{{ $sig }}" alt="TTD PPIC" class="signature-img-right">
+                                        @endif
+                                        <span class="approved-badge">
                                             ({{ $appPpic->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appPpic->user?->name }}</span>
                                     @endif
@@ -454,14 +503,22 @@
                             <tr>
                                 <td style="width: 50%; text-align: left; padding-left: 4px;">
                                     @if ($appDirSales && $appDirSales->status === 'approved')
-                                        <span class="approved-badge">APPROVED
+                                        @if ($sig = $getSigPath($appDirSales->user))
+                                            <img src="{{ $sig }}" alt="TTD Dir. Sales"
+                                                class="signature-img-left">
+                                        @endif
+                                        <span class="approved-badge">
                                             ({{ $appDirSales->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appDirSales->user?->name }}</span>
                                     @endif
                                 </td>
                                 <td style="width: 50%; text-align: right; padding-right: 4px;">
                                     @if ($appDirOps && $appDirOps->status === 'approved')
-                                        <span class="approved-badge">APPROVED
+                                        @if ($sig = $getSigPath($appDirOps->user))
+                                            <img src="{{ $sig }}" alt="TTD Dir. Operation"
+                                                class="signature-img-right">
+                                        @endif
+                                        <span class="approved-badge">
                                             ({{ $appDirOps->approved_at?->format('d/m/Y') }})</span>
                                         <span class="approver-name">{{ $appDirOps->user?->name }}</span>
                                     @endif
@@ -473,7 +530,10 @@
                     <!-- Kolom 4: Direktur Keuangan -->
                     <td class="signature-space">
                         @if ($appDirFin && $appDirFin->status === 'approved')
-                            <span class="approved-badge">APPROVED
+                            @if ($sig = $getSigPath($appDirFin->user))
+                                <img src="{{ $sig }}" alt="TTD Dir. Keuangan" class="signature-img">
+                            @endif
+                            <span class="approved-badge">
                                 ({{ $appDirFin->approved_at?->format('d/m/Y') }})</span>
                             <span class="approver-name">{{ $appDirFin->user?->name }}</span>
                         @endif

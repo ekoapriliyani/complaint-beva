@@ -13,4 +13,16 @@
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 @fluxAppearance
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+<script>
+    const applyFluxTheme = () => {
+        const appearance = localStorage.getItem('flux.appearance') || 'light';
+        const isDark = appearance === 'dark' ||
+            (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        document.documentElement.classList.toggle('dark', isDark);
+    };
+
+    applyFluxTheme();
+    document.addEventListener('livewire:navigated', applyFluxTheme);
+</script>
