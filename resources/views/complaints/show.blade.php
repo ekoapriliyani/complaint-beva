@@ -1,6 +1,5 @@
 <x-layouts::app :title="'Detail Keluhan ' . $complaint->complaint_number">
     <div class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-
         <!-- Top Bar & Tombol Cetak PDF -->
         <div
             class="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:flex-row md:items-center md:justify-between dark:border-zinc-800 dark:bg-zinc-900">
@@ -25,16 +24,18 @@
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('complaints.pdf.complain', $complaint) }}" target="_blank"
-                    class="rounded-lg bg-gray-800 px-3 py-2 text-xs font-medium text-white hover:bg-gray-700">
-                    Cetak PDF Form Complain
-                </a>
-                @if (in_array($complaint->workflow_status, ['in_progress_closing', 'closed']))
-                    <a href="{{ route('complaints.pdf.closing', $complaint) }}" target="_blank"
-                        class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800">
-                        Cetak PDF Form Closing
+                @can('complaints.print_pdf')
+                    <a href="{{ route('complaints.pdf.complain', $complaint) }}" target="_blank"
+                        class="rounded-lg bg-gray-800 px-3 py-2 text-xs font-medium text-white hover:bg-gray-700">
+                        Cetak PDF Form Complain
                     </a>
-                @endif
+                    @if (in_array($complaint->workflow_status, ['in_progress_closing', 'closed']))
+                        <a href="{{ route('complaints.pdf.closing', $complaint) }}" target="_blank"
+                            class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800">
+                            Cetak PDF Form Closing
+                        </a>
+                    @endif
+                @endcan
                 <a href="{{ route('complaints.index') }}"
                     class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-200">
                     Kembali
@@ -71,9 +72,7 @@
 
                     <div class="flex items-center justify-between border-b pb-2">
                         <h2 class="font-bold text-gray-900 dark:text-white">A. Keluhan Customer &amp; Daftar Produk</h2>
-                        @if (
-                            $complaint->workflow_status !== 'closed' &&
-                                auth()->user()->hasDepartment(['sales', 'mr', 'admin']))
+                        @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.revise_sales'))
                             <button type="button" @click="editSales = !editSales"
                                 class="rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                                 <span x-text="editSales ? 'Batal Revisi' : 'Revisi Data Sales'"></span>
@@ -161,115 +160,119 @@
                     </div>
 
                     <!-- Mode Revisi Sales -->
-                    <form x-show="editSales" x-cloak method="POST"
-                        action="{{ route('complaints.revise.sales', $complaint) }}" enctype="multipart/form-data"
-                        class="space-y-4 rounded-lg border border-indigo-200 bg-indigo-50/40 p-4 dark:border-indigo-900 dark:bg-zinc-800/60">
-                        @csrf
-                        @method('PUT')
+                    @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.revise_sales'))
+                        <form x-show="editSales" x-cloak method="POST"
+                            action="{{ route('complaints.revise.sales', $complaint) }}" enctype="multipart/form-data"
+                            class="space-y-4 rounded-lg border border-indigo-200 bg-indigo-50/40 p-4 dark:border-indigo-900 dark:bg-zinc-800/60">
+                            @csrf
+                            @method('PUT')
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Nama Customer *</label>
-                                <input type="text" name="customer_name" value="{{ $complaint->customer_name }}"
-                                    required class="w-full text-sm">
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">Nama Customer *</label>
+                                    <input type="text" name="customer_name" value="{{ $complaint->customer_name }}"
+                                        required class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">Nama Project</label>
+                                    <input type="text" name="project_name" value="{{ $complaint->project_name }}"
+                                        class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">No. PO</label>
+                                    <input type="text" name="po_number" value="{{ $complaint->po_number }}"
+                                        class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">No. SO</label>
+                                    <input type="text" name="so_number" value="{{ $complaint->so_number }}"
+                                        class="w-full text-sm">
+                                </div>
                             </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Nama Project</label>
-                                <input type="text" name="project_name" value="{{ $complaint->project_name }}"
-                                    class="w-full text-sm">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">No. PO</label>
-                                <input type="text" name="po_number" value="{{ $complaint->po_number }}"
-                                    class="w-full text-sm">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">No. SO</label>
-                                <input type="text" name="so_number" value="{{ $complaint->so_number }}"
-                                    class="w-full text-sm">
-                            </div>
-                        </div>
 
-                        <!-- Edit Baris Produk -->
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between">
-                                <label class="text-xs font-semibold">Daftar Produk Terdampak *</label>
-                                <button type="button" @click="items.push({ product_type: '', qty: 1, unit: 'PANEL' })"
-                                    class="text-xs font-medium text-indigo-600 hover:underline">+ Tambah Baris</button>
+                            <!-- Edit Baris Produk -->
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-xs font-semibold">Daftar Produk Terdampak *</label>
+                                    <button type="button"
+                                        @click="items.push({ product_type: '', qty: 1, unit: 'PANEL' })"
+                                        class="text-xs font-medium text-indigo-600 hover:underline">+ Tambah
+                                        Baris</button>
+                                </div>
+                                <template x-for="(item, index) in items" :key="index">
+                                    <div class="grid grid-cols-12 gap-2">
+                                        <input type="text" :name="`items[${index}][product_type]`"
+                                            x-model="item.product_type" required placeholder="Type Product"
+                                            class="col-span-6 text-xs">
+                                        <input type="number" step="0.01" :name="`items[${index}][qty]`"
+                                            x-model="item.qty" required placeholder="Qty" class="col-span-3 text-xs">
+                                        <div class="col-span-3 flex gap-1">
+                                            <input type="text" :name="`items[${index}][unit]`" x-model="item.unit"
+                                                required placeholder="Satuan" class="w-full text-xs">
+                                            <button type="button" x-show="items.length > 1"
+                                                @click="items.splice(index, 1)"
+                                                class="rounded bg-rose-100 px-2 text-xs text-rose-700 hover:bg-rose-200">&times;</button>
+                                        </div>
+                                    </div>
+                                </template>
                             </div>
-                            <template x-for="(item, index) in items" :key="index">
-                                <div class="grid grid-cols-12 gap-2">
-                                    <input type="text" :name="`items[${index}][product_type]`"
-                                        x-model="item.product_type" required placeholder="Type Product"
-                                        class="col-span-6 text-xs">
-                                    <input type="number" step="0.01" :name="`items[${index}][qty]`"
-                                        x-model="item.qty" required placeholder="Qty" class="col-span-3 text-xs">
-                                    <div class="col-span-3 flex gap-1">
-                                        <input type="text" :name="`items[${index}][unit]`" x-model="item.unit"
-                                            required placeholder="Satuan" class="w-full text-xs">
-                                        <button type="button" x-show="items.length > 1"
-                                            @click="items.splice(index, 1)"
-                                            class="rounded bg-rose-100 px-2 text-xs text-rose-700 hover:bg-rose-200">&times;</button>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold">Uraian Keluhan Customer *</label>
+                                <textarea name="customer_complaint_desc" rows="3" required class="w-full text-sm">{{ $complaint->customer_complaint_desc }}</textarea>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold">Hal yang Diminta Customer</label>
+                                <textarea name="customer_request" rows="2" class="w-full text-sm">{{ $complaint->customer_request }}</textarea>
+                            </div>
+
+                            <!-- Kelola Lampiran Sales Eksisting -->
+                            @php
+                                $salesAttachments = $complaint->attachments->where('stage', 'customer_evidence');
+                            @endphp
+                            @if ($salesAttachments->count())
+                                <div class="space-y-2">
+                                    <label class="block text-xs font-semibold">Lampiran Sales Saat Ini (Centang untuk
+                                        menghapus):</label>
+                                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                        @foreach ($salesAttachments as $att)
+                                            <label
+                                                class="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-xs hover:border-rose-300 dark:border-zinc-700 dark:bg-zinc-900">
+                                                <a href="{{ asset('storage/' . $att->file_path) }}" target="_blank"
+                                                    @click.stop
+                                                    class="truncate text-indigo-600 hover:underline dark:text-indigo-400">
+                                                    {{ basename($att->file_path) }}
+                                                </a>
+                                                <span
+                                                    class="inline-flex shrink-0 items-center gap-1 font-medium text-rose-600">
+                                                    <input type="checkbox" name="delete_attachments[]"
+                                                        value="{{ $att->id }}" class="rounded text-rose-600">
+                                                    Hapus
+                                                </span>
+                                            </label>
+                                        @endforeach
                                     </div>
                                 </div>
-                            </template>
-                        </div>
+                            @endif
 
-                        <div>
-                            <label class="mb-1 block text-xs font-semibold">Uraian Keluhan Customer *</label>
-                            <textarea name="customer_complaint_desc" rows="3" required class="w-full text-sm">{{ $complaint->customer_complaint_desc }}</textarea>
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-xs font-semibold">Hal yang Diminta Customer</label>
-                            <textarea name="customer_request" rows="2" class="w-full text-sm">{{ $complaint->customer_request }}</textarea>
-                        </div>
-
-                        <!-- Kelola Lampiran Sales Eksisting -->
-                        @php
-                            $salesAttachments = $complaint->attachments->where('stage', 'customer_evidence');
-                        @endphp
-                        @if ($salesAttachments->count())
-                            <div class="space-y-2">
-                                <label class="block text-xs font-semibold">Lampiran Sales Saat Ini (Centang untuk
-                                    menghapus):</label>
-                                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                    @foreach ($salesAttachments as $att)
-                                        <label
-                                            class="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-xs hover:border-rose-300 dark:border-zinc-700 dark:bg-zinc-900">
-                                            <a href="{{ asset('storage/' . $att->file_path) }}" target="_blank"
-                                                @click.stop
-                                                class="truncate text-indigo-600 hover:underline dark:text-indigo-400">
-                                                {{ basename($att->file_path) }}
-                                            </a>
-                                            <span
-                                                class="inline-flex shrink-0 items-center gap-1 font-medium text-rose-600">
-                                                <input type="checkbox" name="delete_attachments[]"
-                                                    value="{{ $att->id }}" class="rounded text-rose-600">
-                                                Hapus
-                                            </span>
-                                        </label>
-                                    @endforeach
-                                </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-semibold">Tambah Lampiran Susulan (Opsional -
+                                    Foto/PDF)</label>
+                                <input type="file" name="evidences[]" multiple
+                                    accept="image/jpeg,image/png,image/webp,application/pdf" class="text-xs">
                             </div>
-                        @endif
 
-                        <div>
-                            <label class="mb-1 block text-xs font-semibold">Tambah Lampiran Susulan (Opsional -
-                                Foto/PDF)</label>
-                            <input type="file" name="evidences[]" multiple
-                                accept="image/jpeg,image/png,image/webp,application/pdf" class="text-xs">
-                        </div>
-
-                        <div class="flex justify-end gap-2">
-                            <button type="button" @click="editSales = false"
-                                class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
-                            <button type="submit"
-                                class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">
-                                Simpan Revisi Sales
-                            </button>
-                        </div>
-                    </form>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" @click="editSales = false"
+                                    class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
+                                <button type="submit"
+                                    class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">
+                                    Simpan Revisi Sales
+                                </button>
+                            </div>
+                        </form>
+                    @endif
                 </div>
 
                 <!-- 2. KARTU HASIL INVESTIGASI QC & PPIC (BAGIAN B - E) -->
@@ -279,9 +282,7 @@
 
                         <div class="flex items-center justify-between border-b pb-2">
                             <h2 class="font-bold text-gray-900 dark:text-white">Hasil Investigasi QC &amp; PPIC</h2>
-                            @if (
-                                $complaint->workflow_status !== 'closed' &&
-                                    auth()->user()->hasDepartment(['qc', 'ppic', 'mr', 'admin']))
+                            @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.revise_qc'))
                                 <button type="button" @click="editQc = !editQc"
                                     class="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
                                     <span x-text="editQc ? 'Batal Revisi' : 'Revisi Hasil QC/PPIC'"></span>
@@ -328,130 +329,135 @@
                         </div>
 
                         <!-- Mode Revisi QC/PPIC -->
-                        <form x-show="editQc" x-cloak method="POST"
-                            action="{{ route('complaints.revise.qc', $complaint) }}" enctype="multipart/form-data"
-                            class="space-y-4 rounded-lg border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900 dark:bg-zinc-800/60">
-                            @csrf
-                            @method('PUT')
+                        @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.revise_qc'))
+                            <form x-show="editQc" x-cloak method="POST"
+                                action="{{ route('complaints.revise.qc', $complaint) }}"
+                                enctype="multipart/form-data"
+                                class="space-y-4 rounded-lg border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900 dark:bg-zinc-800/60">
+                                @csrf
+                                @method('PUT')
 
-                            @php
-                                $selectedCats = $complaint->categories->pluck('id')->toArray();
-                                $selectedProbs = $complaint->problemFactors->pluck('id')->toArray();
-                            @endphp
-
-                            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold">Kategori Keluhan *</label>
-                                    <div class="flex flex-wrap gap-2">
-                                        @foreach ($categories as $cat)
-                                            <label
-                                                class="inline-flex items-center gap-1.5 rounded border bg-white px-2.5 py-1 text-xs dark:bg-zinc-900">
-                                                <input type="checkbox" name="category_ids[]"
-                                                    value="{{ $cat->id }}" @checked(in_array($cat->id, $selectedCats))>
-                                                <span>{{ $cat->name }}</span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="mb-1.5 block text-xs font-semibold">Faktor Problem (4M) *</label>
-                                    <div class="flex flex-wrap gap-2">
-                                        @foreach ($problemFactors as $prob)
-                                            <label
-                                                class="inline-flex items-center gap-1.5 rounded border bg-white px-2.5 py-1 text-xs dark:bg-zinc-900">
-                                                <input type="checkbox" name="problem_ids[]"
-                                                    value="{{ $prob->id }}" @checked(in_array($prob->id, $selectedProbs))>
-                                                <span>{{ $prob->name }}</span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="flex gap-4 text-xs font-medium">
-                                <label class="inline-flex items-center gap-1.5 text-emerald-700">
-                                    <input type="radio" name="decision_status" value="diterima"
-                                        x-model="decision">
-                                    Diterima
-                                </label>
-                                <label class="inline-flex items-center gap-1.5 text-rose-700">
-                                    <input type="radio" name="decision_status" value="ditolak" x-model="decision">
-                                    Ditolak
-                                </label>
-                            </div>
-
-                            <div x-show="decision === 'ditolak'">
-                                <label class="mb-1 block text-xs font-semibold text-rose-700">Alasan Penolakan
-                                    *</label>
-                                <textarea name="rejection_reason" rows="2" class="w-full text-sm">{{ $complaint->rejection_reason }}</textarea>
-                            </div>
-
-                            <div x-show="decision === 'diterima'" class="space-y-3">
-                                <div>
-                                    <label class="mb-1 block text-xs font-semibold">B. Fakta (Root Cause) *</label>
-                                    <textarea name="root_cause_fact" rows="2" class="w-full text-sm">{{ $complaint->root_cause_fact }}</textarea>
-                                </div>
-                                <div>
-                                    <label class="mb-1 block text-xs font-semibold">C. Kesimpulan *</label>
-                                    <textarea name="conclusion" rows="2" class="w-full text-sm">{{ $complaint->conclusion }}</textarea>
-                                </div>
-                                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                    <div>
-                                        <label class="mb-1 block text-xs font-semibold">D. Action Plan *</label>
-                                        <textarea name="action_plan" rows="2" class="w-full text-sm">{{ $complaint->action_plan }}</textarea>
-                                    </div>
-                                    <div>
-                                        <label class="mb-1 block text-xs font-semibold">E. Improvement *</label>
-                                        <textarea name="improvement_plan" rows="2" class="w-full text-sm">{{ $complaint->improvement_plan }}</textarea>
-                                    </div>
-                                </div>
-                                <!-- Kelola Lampiran QC Eksisting -->
                                 @php
-                                    $qcAttachments = $complaint->attachments->where('stage', 'qc_investigation');
+                                    $selectedCats = $complaint->categories->pluck('id')->toArray();
+                                    $selectedProbs = $complaint->problemFactors->pluck('id')->toArray();
                                 @endphp
-                                @if ($qcAttachments->count())
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-semibold">Lampiran QC / Hasil Uji Lab Saat Ini
-                                            (Centang untuk menghapus):</label>
-                                        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                            @foreach ($qcAttachments as $att)
+
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold">Kategori Keluhan *</label>
+                                        <div class="flex flex-wrap gap-2">
+                                            @foreach ($categories as $cat)
                                                 <label
-                                                    class="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-xs hover:border-rose-300 dark:border-zinc-700 dark:bg-zinc-900">
-                                                    <a href="{{ asset('storage/' . $att->file_path) }}"
-                                                        target="_blank" @click.stop
-                                                        class="truncate text-indigo-600 hover:underline dark:text-indigo-400">
-                                                        {{ basename($att->file_path) }}
-                                                    </a>
-                                                    <span
-                                                        class="inline-flex shrink-0 items-center gap-1 font-medium text-rose-600">
-                                                        <input type="checkbox" name="delete_attachments[]"
-                                                            value="{{ $att->id }}"
-                                                            class="rounded text-rose-600">
-                                                        Hapus
-                                                    </span>
+                                                    class="inline-flex items-center gap-1.5 rounded border bg-white px-2.5 py-1 text-xs dark:bg-zinc-900">
+                                                    <input type="checkbox" name="category_ids[]"
+                                                        value="{{ $cat->id }}" @checked(in_array($cat->id, $selectedCats))>
+                                                    <span>{{ $cat->name }}</span>
                                                 </label>
                                             @endforeach
                                         </div>
                                     </div>
-                                @endif
-
-                                <div>
-                                    <label class="mb-1 block text-xs font-semibold">Tambah Lampiran / Hasil Uji Lab
-                                        Susulan (Foto/PDF)</label>
-                                    <input type="file" name="qc_evidences[]" multiple
-                                        accept="image/jpeg,image/png,image/webp,application/pdf" class="text-xs">
+                                    <div>
+                                        <label class="mb-1.5 block text-xs font-semibold">Faktor Problem (4M) *</label>
+                                        <div class="flex flex-wrap gap-2">
+                                            @foreach ($problemFactors as $prob)
+                                                <label
+                                                    class="inline-flex items-center gap-1.5 rounded border bg-white px-2.5 py-1 text-xs dark:bg-zinc-900">
+                                                    <input type="checkbox" name="problem_ids[]"
+                                                        value="{{ $prob->id }}" @checked(in_array($prob->id, $selectedProbs))>
+                                                    <span>{{ $prob->name }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="flex justify-end gap-2">
-                                <button type="button" @click="editQc = false"
-                                    class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
-                                <button type="submit"
-                                    class="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-700">
-                                    Simpan Revisi QC/PPIC
-                                </button>
-                            </div>
-                        </form>
+                                <div class="flex gap-4 text-xs font-medium">
+                                    <label class="inline-flex items-center gap-1.5 text-emerald-700">
+                                        <input type="radio" name="decision_status" value="diterima"
+                                            x-model="decision">
+                                        Diterima
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 text-rose-700">
+                                        <input type="radio" name="decision_status" value="ditolak"
+                                            x-model="decision">
+                                        Ditolak
+                                    </label>
+                                </div>
+
+                                <div x-show="decision === 'ditolak'">
+                                    <label class="mb-1 block text-xs font-semibold text-rose-700">Alasan Penolakan
+                                        *</label>
+                                    <textarea name="rejection_reason" rows="2" class="w-full text-sm">{{ $complaint->rejection_reason }}</textarea>
+                                </div>
+
+                                <div x-show="decision === 'diterima'" class="space-y-3">
+                                    <div>
+                                        <label class="mb-1 block text-xs font-semibold">B. Fakta (Root Cause) *</label>
+                                        <textarea name="root_cause_fact" rows="2" class="w-full text-sm">{{ $complaint->root_cause_fact }}</textarea>
+                                    </div>
+                                    <div>
+                                        <label class="mb-1 block text-xs font-semibold">C. Kesimpulan *</label>
+                                        <textarea name="conclusion" rows="2" class="w-full text-sm">{{ $complaint->conclusion }}</textarea>
+                                    </div>
+                                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <div>
+                                            <label class="mb-1 block text-xs font-semibold">D. Action Plan *</label>
+                                            <textarea name="action_plan" rows="2" class="w-full text-sm">{{ $complaint->action_plan }}</textarea>
+                                        </div>
+                                        <div>
+                                            <label class="mb-1 block text-xs font-semibold">E. Improvement *</label>
+                                            <textarea name="improvement_plan" rows="2" class="w-full text-sm">{{ $complaint->improvement_plan }}</textarea>
+                                        </div>
+                                    </div>
+                                    <!-- Kelola Lampiran QC Eksisting -->
+                                    @php
+                                        $qcAttachments = $complaint->attachments->where('stage', 'qc_investigation');
+                                    @endphp
+                                    @if ($qcAttachments->count())
+                                        <div class="space-y-2">
+                                            <label class="block text-xs font-semibold">Lampiran QC / Hasil Uji Lab Saat
+                                                Ini
+                                                (Centang untuk menghapus):</label>
+                                            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                                @foreach ($qcAttachments as $att)
+                                                    <label
+                                                        class="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-2 text-xs hover:border-rose-300 dark:border-zinc-700 dark:bg-zinc-900">
+                                                        <a href="{{ asset('storage/' . $att->file_path) }}"
+                                                            target="_blank" @click.stop
+                                                            class="truncate text-indigo-600 hover:underline dark:text-indigo-400">
+                                                            {{ basename($att->file_path) }}
+                                                        </a>
+                                                        <span
+                                                            class="inline-flex shrink-0 items-center gap-1 font-medium text-rose-600">
+                                                            <input type="checkbox" name="delete_attachments[]"
+                                                                value="{{ $att->id }}"
+                                                                class="rounded text-rose-600">
+                                                            Hapus
+                                                        </span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-semibold">Tambah Lampiran / Hasil Uji Lab
+                                            Susulan (Foto/PDF)</label>
+                                        <input type="file" name="qc_evidences[]" multiple
+                                            accept="image/jpeg,image/png,image/webp,application/pdf" class="text-xs">
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" @click="editQc = false"
+                                        class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
+                                    <button type="submit"
+                                        class="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-amber-700">
+                                        Simpan Revisi QC/PPIC
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
                     </div>
                 @endif
 
@@ -462,9 +468,7 @@
 
                         <div class="flex items-center justify-between border-b pb-2">
                             <h2 class="font-bold text-gray-900 dark:text-white">F. Financial Check</h2>
-                            @if (
-                                $complaint->workflow_status !== 'closed' &&
-                                    auth()->user()->hasDepartment(['finance', 'mr', 'admin']))
+                            @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.finance'))
                                 <button type="button" @click="editFinance = !editFinance"
                                     class="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                                     <span x-text="editFinance ? 'Batal Revisi' : 'Revisi Data Finance'"></span>
@@ -488,104 +492,174 @@
                         </div>
 
                         <!-- Mode Revisi Finance -->
-                        <form x-show="editFinance" x-cloak method="POST"
-                            action="{{ route('complaints.revise.finance', $complaint) }}"
-                            class="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 md:grid-cols-2 dark:border-emerald-900 dark:bg-zinc-800/60">
-                            @csrf
-                            @method('PUT')
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">No. Invoice *</label>
-                                <input type="text" name="invoice_number" value="{{ $complaint->invoice_number }}"
-                                    required class="w-full text-sm">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Nilai Pembayaran Customer (Rp)
-                                    *</label>
-                                <input type="number" name="payment_amount" value="{{ $complaint->payment_amount }}"
-                                    required class="w-full text-sm">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Tanggal Pembayaran</label>
-                                <input type="date" name="payment_date"
-                                    value="{{ optional($complaint->payment_date)->format('Y-m-d') }}"
-                                    class="w-full text-sm">
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Estimasi Biaya Penyelesaian
-                                    (Rp)</label>
-                                <input type="number" name="resolution_cost"
-                                    value="{{ $complaint->resolution_cost ?? 0 }}" class="w-full text-sm">
-                            </div>
-                            <div class="md:col-span-2">
-                                <label class="mb-1 block text-xs font-semibold">Catatan Finance</label>
-                                <textarea name="finance_notes" rows="2" class="w-full text-sm">{{ $complaint->finance_notes }}</textarea>
-                            </div>
-                            <div class="flex justify-end gap-2 md:col-span-2">
-                                <button type="button" @click="editFinance = false"
-                                    class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
-                                <button type="submit"
-                                    class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">
-                                    Simpan Revisi Finance
-                                </button>
-                            </div>
-                        </form>
+                        @if ($complaint->workflow_status !== 'closed' && auth()->user()->canAccess('complaints.finance'))
+                            <form x-show="editFinance" x-cloak method="POST"
+                                action="{{ route('complaints.revise.finance', $complaint) }}"
+                                class="mt-3 grid grid-cols-1 gap-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 md:grid-cols-2 dark:border-emerald-900 dark:bg-zinc-800/60">
+                                @csrf
+                                @method('PUT')
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">No. Invoice *</label>
+                                    <input type="text" name="invoice_number"
+                                        value="{{ $complaint->invoice_number }}" required class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">Nilai Pembayaran Customer (Rp)
+                                        *</label>
+                                    <input type="number" name="payment_amount"
+                                        value="{{ $complaint->payment_amount }}" required class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">Tanggal Pembayaran</label>
+                                    <input type="date" name="payment_date"
+                                        value="{{ optional($complaint->payment_date)->format('Y-m-d') }}"
+                                        class="w-full text-sm">
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-semibold">Estimasi Biaya Penyelesaian
+                                        (Rp)</label>
+                                    <input type="number" name="resolution_cost"
+                                        value="{{ $complaint->resolution_cost ?? 0 }}" class="w-full text-sm">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="mb-1 block text-xs font-semibold">Catatan Finance</label>
+                                    <textarea name="finance_notes" rows="2" class="w-full text-sm">{{ $complaint->finance_notes }}</textarea>
+                                </div>
+                                <div class="flex justify-end gap-2 md:col-span-2">
+                                    <button type="button" @click="editFinance = false"
+                                        class="rounded-lg border px-3 py-1.5 text-xs">Batal</button>
+                                    <button type="submit"
+                                        class="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">
+                                        Simpan Revisi Finance
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
                     </div>
                 @endif
             </div>
 
-            <!-- Kolom Kanan (1/3): Status Approval Berjenjang -->
+            <!-- Kolom Kanan (1/3): Status Approval Berjenjang (Timeline) -->
             <div class="space-y-6">
                 <div
-                    class="space-y-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-                    <h2 class="border-b pb-2 font-bold text-gray-900 dark:text-white">Otorisasi & Approval</h2>
+                    class="shadow-xs space-y-5 rounded-xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <div class="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-zinc-800">
+                        <h2 class="font-bold text-gray-900 dark:text-white">Otorisasi &amp; Approval</h2>
+                        @if ($complaint->approvals->count())
+                            @php
+                                $approvedCount = $complaint->approvals->where('status', 'approved')->count();
+                                $totalApprovals = $complaint->approvals->count();
+                            @endphp
+                            <span
+                                class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-700 dark:bg-zinc-800 dark:text-gray-300">
+                                {{ $approvedCount }}/{{ $totalApprovals }} Selesai
+                            </span>
+                        @endif
+                    </div>
 
                     @forelse($complaint->approvals->groupBy('document_type') as $docType => $list)
-                        <div class="space-y-2">
-                            <h3 class="text-xs font-bold uppercase text-indigo-600">
+                        <div class="space-y-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-[#800000] dark:text-rose-400">
                                 {{ $docType === 'form_complain' ? '1. Form Customer Complain' : '2. Form Closing Complain' }}
                             </h3>
-                            @foreach ($list as $app)
-                                <div
-                                    class="flex items-center justify-between rounded-lg border border-gray-200 p-3 text-xs dark:border-zinc-700">
-                                    <div>
-                                        <div class="font-semibold">{{ $app->role_label }}</div>
-                                        @if ($app->status === 'approved')
-                                            <span class="text-emerald-600">Disetujui oleh {{ $app->user?->name }}
-                                                ({{ $app->approved_at?->format('d/m/Y') }})
+
+                            <!-- Vertical Timeline -->
+                            <ol class="relative ms-3 border-s-2 border-gray-200 dark:border-zinc-700">
+                                @foreach ($list as $app)
+                                    @php
+                                        $isApproved = $app->status === 'approved';
+                                    @endphp
+
+                                    <li class="mb-6 ms-6 last:mb-1">
+                                        <!-- Bulatan Indikator Timeline -->
+                                        @if ($isApproved)
+                                            <span
+                                                class="absolute -start-[13px] flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white ring-4 ring-white dark:ring-zinc-900">
+                                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"
+                                                    stroke-width="2.5" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        d="m4.5 12.75 6 6 9-13.5" />
+                                                </svg>
                                             </span>
                                         @else
-                                            <span class="text-amber-600">Menunggu Tanda Tangan</span>
+                                            <span
+                                                class="absolute -start-[13px] flex h-6 w-6 items-center justify-center rounded-full border-2 border-amber-500 bg-amber-50 ring-4 ring-white dark:bg-zinc-900 dark:ring-zinc-900">
+                                                <span class="h-2 w-2 animate-pulse rounded-full bg-amber-500"></span>
+                                            </span>
                                         @endif
-                                    </div>
-                                    @if ($app->status === 'pending')
-                                        <form method="POST"
-                                            action="{{ route('complaints.approve', [$complaint, $app]) }}">
-                                            @csrf
-                                            <button type="submit"
-                                                class="rounded bg-emerald-600 px-2.5 py-1 font-medium text-white hover:bg-emerald-700">
-                                                Approve
-                                            </button>
-                                        </form>
-                                    @endif
-                                </div>
-                            @endforeach
+
+                                        <!-- Konten Step -->
+                                        <div
+                                            class="{{ $isApproved ? 'border-emerald-200/80 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/20' : 'border-gray-200 bg-gray-50/70 dark:border-zinc-800 dark:bg-zinc-800/40' }} rounded-lg border p-3">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div>
+                                                    <div class="text-xs font-bold text-gray-900 dark:text-white">
+                                                        {{ $app->role_label }}
+                                                    </div>
+
+                                                    @if ($isApproved)
+                                                        <div
+                                                            class="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                                            <svg class="h-3 w-3 shrink-0" fill="none"
+                                                                viewBox="0 0 24 24" stroke-width="2"
+                                                                stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                                                            </svg>
+                                                            <span>{{ $app->approved_at?->format('d M Y, H:i') ?? '-' }}</span>
+                                                        </div>
+                                                        <div
+                                                            class="mt-0.5 text-[11px] text-gray-600 dark:text-gray-400">
+                                                            Oleh: <strong
+                                                                class="font-semibold text-gray-800 dark:text-gray-200">{{ $app->user?->name ?? '-' }}</strong>
+                                                        </div>
+                                                        @if ($app->notes)
+                                                            <p
+                                                                class="mt-1.5 rounded border border-emerald-200/60 bg-white/80 px-2 py-1 text-[11px] italic text-gray-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-300">
+                                                                "{{ $app->notes }}"
+                                                            </p>
+                                                        @endif
+                                                    @else
+                                                        <div
+                                                            class="mt-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                                                            Menunggu Tanda Tangan
+                                                        </div>
+                                                    @endif
+                                                </div>
+
+                                                @if (!$isApproved && auth()->user()->canAccess('complaints.approve'))
+                                                    <form method="POST"
+                                                        action="{{ route('complaints.approve', [$complaint, $app]) }}"
+                                                        onsubmit="return confirm('Setujui dokumen sebagai {{ $app->role_label }}?')">
+                                                        @csrf
+                                                        <button type="submit"
+                                                            class="shadow-2xs shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-700">
+                                                            Approve
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ol>
                         </div>
                     @empty
-                        <p class="text-xs text-gray-500">Slot approval akan muncul otomatis setelah verifikasi Finance
-                            selesai.</p>
+                        <div
+                            class="rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 dark:border-zinc-700">
+                            Slot approval akan muncul otomatis setelah verifikasi Finance selesai.
+                        </div>
                     @endforelse
                 </div>
             </div>
         </div>
 
         <!-- =================================================================== -->
-        <!-- PANEL KERJA INTERAKTIF SESUAI DEPARTEMEN & STATUS WORKFLOW         -->
+        <!-- PANEL KERJA INTERAKTIF SESUAI HAK AKSES MODUL & STATUS WORKFLOW     -->
         <!-- =================================================================== -->
 
         <!-- 1. PANEL QC & PPIC (Status: waiting_qc_ppic) -->
-        @if (
-            $complaint->workflow_status === 'waiting_qc_ppic' &&
-                auth()->user()->hasDepartment(['qc', 'ppic']))
+        @if ($complaint->workflow_status === 'waiting_qc_ppic' && auth()->user()->canAccess('complaints.revise_qc'))
             <div class="space-y-6 rounded-xl border-2 border-amber-300 bg-amber-50/60 p-6 dark:bg-zinc-900"
                 x-data="{ decision: 'diterima' }">
 
@@ -726,7 +800,7 @@
         @endif
 
         <!-- 2. PANEL FINANCE (Status: waiting_finance) -->
-        @if ($complaint->workflow_status === 'waiting_finance' && auth()->user()->hasDepartment('finance'))
+        @if ($complaint->workflow_status === 'waiting_finance' && auth()->user()->canAccess('complaints.finance'))
             <div class="space-y-4 rounded-xl border-2 border-emerald-300 bg-emerald-50/60 p-6 dark:bg-zinc-900">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-white">Panel F. Financial Check (Finance)</h2>
                 <form method="POST" action="{{ route('complaints.finance', $complaint) }}"
@@ -769,9 +843,7 @@
         @endif
 
         <!-- 3. PANEL CLOSING COMPLAIN (Status: in_progress_closing) -->
-        @if (
-            $complaint->workflow_status === 'in_progress_closing' &&
-                auth()->user()->hasDepartment(['qc', 'ppic']))
+        @if ($complaint->workflow_status === 'in_progress_closing' && auth()->user()->canAccess('complaints.revise_qc'))
             <div class="space-y-4 rounded-xl border-2 border-purple-300 bg-purple-50/60 p-6 dark:bg-zinc-900">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-white">Panel Pengajuan Form Closing Complain</h2>
                 <form method="POST" action="{{ route('complaints.close', $complaint) }}"

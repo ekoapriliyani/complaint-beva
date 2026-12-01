@@ -82,22 +82,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->belongsTo(Department::class, 'department', 'code');
     }
 
+
+
+    protected ?array $cachedModuleSlugs = null;
+
     /**
      * Cek apakah user memiliki hak akses ke suatu modul berdasarkan departemennya.
      */
     public function canAccess(string $moduleSlug): bool
     {
-        // Administrator otomatis memiliki akses penuh
         if ($this->hasDepartment('admin')) {
             return true;
         }
 
-        $dept = $this->departmentInfo;
-
-        if (!$dept || !$dept->is_active) {
-            return false;
+        if ($this->cachedModuleSlugs === null) {
+            $dept = $this->departmentInfo;
+            $this->cachedModuleSlugs = ($dept && $dept->is_active)
+                ? $dept->modules()->pluck('slug')->toArray()
+                : [];
         }
 
-        return $dept->modules()->where('slug', $moduleSlug)->exists();
+        return in_array($moduleSlug, $this->cachedModuleSlugs, true);
     }
 }

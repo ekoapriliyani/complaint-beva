@@ -42,42 +42,42 @@ class ComplaintController extends Controller
     // TAHAP 1: SALES ADMIN (Bagian A)
     public function store(Request $request)
     {
-        abort_unless($request->user()->hasDepartment('sales_admin'), 403);
+        abort_unless(auth()->user()->canAccess('complaints.create'), 403, 'Anda tidak memiliki hak akses untuk membuat keluhan baru.');
 
         $validated = $request->validate([
-            'complaint_date' => 'required|date',
-            'customer_name' => 'required|string|max:255',
-            'project_name' => 'nullable|string|max:255',
-            'po_number' => 'nullable|string|max:100',
-            'so_number' => 'nullable|string|max:100',
+            'complaint_date'          => 'required|date',
+            'customer_name'           => 'required|string|max:255',
+            'project_name'            => 'nullable|string|max:255',
+            'po_number'               => 'nullable|string|max:100',
+            'so_number'               => 'nullable|string|max:100',
             'customer_complaint_desc' => 'required|string',
-            'customer_request' => 'nullable|string',
-            'items' => 'required|array|min:1',
-            'items.*.product_type' => 'required|string|max:255',
-            'items.*.qty' => 'required|integer|min:1',
-            'items.*.unit' => 'required|string|max:50',
-            'evidences.*' => 'nullable|image|max:4096',
+            'customer_request'        => 'nullable|string',
+            'items'                   => 'required|array|min:1',
+            'items.*.product_type'    => 'required|string|max:255',
+            'items.*.qty'             => 'required|numeric|min:0.01',
+            'items.*.unit'            => 'required|string|max:50',
+            'evidences.*'             => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ]);
 
         DB::transaction(function () use ($validated, $request) {
             $complaint = Complaint::create([
-                'complaint_number' => Complaint::generateNumber(),
-                'complaint_date' => $validated['complaint_date'],
-                'customer_name' => $validated['customer_name'],
-                'project_name' => $validated['project_name'] ?? null,
-                'po_number' => $validated['po_number'] ?? null,
-                'so_number' => $validated['so_number'] ?? null,
+                'complaint_number'        => Complaint::generateNumber(),
+                'complaint_date'          => $validated['complaint_date'],
+                'customer_name'           => $validated['customer_name'],
+                'project_name'            => $validated['project_name'] ?? null,
+                'po_number'               => $validated['po_number'] ?? null,
+                'so_number'               => $validated['so_number'] ?? null,
                 'customer_complaint_desc' => $validated['customer_complaint_desc'],
-                'customer_request' => $validated['customer_request'] ?? null,
-                'workflow_status' => 'waiting_qc_ppic',
-                'created_by' => $request->user()->id,
+                'customer_request'        => $validated['customer_request'] ?? null,
+                'workflow_status'         => 'waiting_qc_ppic',
+                'created_by'              => $request->user()->id,
             ]);
 
             foreach ($validated['items'] as $item) {
                 $complaint->items()->create([
-                    'product_type'  => $item['product_type'],
-                    'qty'           => $item['qty'],
-                    'unit'          => $item['unit'],
+                    'product_type' => $item['product_type'],
+                    'qty'          => $item['qty'],
+                    'unit'         => $item['unit'],
                 ]);
             }
 
@@ -85,8 +85,8 @@ class ComplaintController extends Controller
                 foreach ($request->file('evidences') as $file) {
                     $path = $file->store('complaints/customer', 'public');
                     $complaint->attachments()->create([
-                        'stage' => 'customer_evidence',
-                        'file_path' => $path,
+                        'stage'       => 'customer_evidence',
+                        'file_path'   => $path,
                         'uploaded_by' => $request->user()->id,
                     ]);
                 }
@@ -98,6 +98,8 @@ class ComplaintController extends Controller
 
     public function show(Complaint $complaint)
     {
+        abort_unless(auth()->user()->canAccess('complaints.view'), 403, 'Anda tidak memiliki hak akses untuk melihat detail keluhan.');
+
         $complaint->load([
             'items',
             'categories',
@@ -107,7 +109,7 @@ class ComplaintController extends Controller
             'approvals.user',
             'creator',
             'investigator',
-            'financeChecker'
+            'financeChecker',
         ]);
 
         $categories = ComplaintCategory::where('is_active', true)->get();
@@ -119,7 +121,7 @@ class ComplaintController extends Controller
     // TAHAP 2: QUALITY CONTROL & PPIC (Bagian B - E + Keputusan Terima/Tolak)
     public function investigate(Request $request, Complaint $complaint)
     {
-        abort_unless($request->user()->hasDepartment(['qc', 'ppic']), 403, 'Akses khusus QC dan PPIC.');
+        abort_unless(auth()->user()->canAccess('complaints.revise_qc'), 403, 'Anda tidak memiliki hak akses untuk melakukan investigasi QC/PPIC.');
         abort_unless($complaint->workflow_status === 'waiting_qc_ppic', 422, 'Status dokumen tidak valid untuk tahap investigasi.');
 
         $validated = $request->validate([
@@ -181,25 +183,25 @@ class ComplaintController extends Controller
     // TAHAP 3: FINANCE (Bagian F)
     public function financeCheck(Request $request, Complaint $complaint)
     {
-        abort_unless($request->user()->hasDepartment('finance'), 403, 'Akses khusus departemen Finance.');
-        abort_unless($complaint->workflow_status === 'waiting_finance', 422);
+        abort_unless(auth()->user()->canAccess('complaints.finance'), 403, 'Anda tidak memiliki hak akses untuk verifikasi Finance.');
+        abort_unless($complaint->workflow_status === 'waiting_finance', 422, 'Status dokumen tidak valid untuk tahap Financial Check.');
 
         $validated = $request->validate([
-            'invoice_number' => 'required|string|max:100',
-            'payment_amount' => 'required|numeric|min:0',
-            'payment_date' => 'nullable|date',
-            'finance_notes' => 'nullable|string',
+            'invoice_number'  => 'required|string|max:100',
+            'payment_amount'  => 'required|numeric|min:0',
+            'payment_date'    => 'nullable|date',
+            'finance_notes'   => 'nullable|string',
             'resolution_cost' => 'nullable|numeric|min:0',
         ]);
 
         DB::transaction(function () use ($validated, $request, $complaint) {
             $complaint->update([
-                'invoice_number' => $validated['invoice_number'],
-                'payment_amount' => $validated['payment_amount'],
-                'payment_date' => $validated['payment_date'] ?? null,
-                'finance_notes' => $validated['finance_notes'] ?? null,
-                'resolution_cost' => $validated['resolution_cost'] ?? 0,
-                'workflow_status' => 'waiting_approval',
+                'invoice_number'     => $validated['invoice_number'],
+                'payment_amount'     => $validated['payment_amount'],
+                'payment_date'       => $validated['payment_date'] ?? null,
+                'finance_notes'      => $validated['finance_notes'] ?? null,
+                'resolution_cost'    => $validated['resolution_cost'] ?? 0,
+                'workflow_status'    => 'waiting_approval',
                 'finance_checked_by' => $request->user()->id,
             ]);
 
@@ -208,7 +210,7 @@ class ComplaintController extends Controller
             foreach ($roles as $role) {
                 $complaint->approvals()->firstOrCreate([
                     'document_type' => 'form_complain',
-                    'role_label' => $role,
+                    'role_label'    => $role,
                 ]);
             }
         });
@@ -219,10 +221,13 @@ class ComplaintController extends Controller
     // TAHAP 4: APPROVAL BERJENJANG (Form Complain & Form Closing)
     public function approve(Request $request, Complaint $complaint, ComplaintApproval $approval)
     {
+        abort_unless(auth()->user()->canAccess('complaints.approve'), 403, 'Anda tidak memiliki hak akses untuk melakukan approval.');
+        abort_unless($approval->complaint_id === $complaint->id, 404);
+
         $approval->update([
-            'user_id' => $request->user()->id,
-            'status' => 'approved',
-            'notes' => $request->input('notes'),
+            'user_id'     => $request->user()->id,
+            'status'      => 'approved',
+            'notes'       => $request->input('notes'),
             'approved_at' => now(),
         ]);
 
@@ -246,22 +251,22 @@ class ComplaintController extends Controller
     // TAHAP 5: EKSEKUSI ACTION PLAN & PENGAJUAN CLOSING
     public function closeCase(Request $request, Complaint $complaint)
     {
-        abort_unless($request->user()->hasDepartment(['qc', 'ppic']), 403);
-        abort_unless($complaint->workflow_status === 'in_progress_closing', 422);
+        abort_unless(auth()->user()->canAccess('complaints.revise_qc'), 403, 'Anda tidak memiliki hak akses untuk mengajukan closing.');
+        abort_unless($complaint->workflow_status === 'in_progress_closing', 422, 'Status dokumen belum siap untuk tahap closing.');
 
         $validated = $request->validate([
             'resolution_type' => 'required|in:tidak_ada,ganti_produk,repair',
             'resolution_cost' => 'required|numeric|min:0',
-            'closing_date' => 'required|date',
-            'closing_city' => 'required|string|max:100',
+            'closing_date'    => 'required|date',
+            'closing_city'    => 'required|string|max:100',
         ]);
 
         DB::transaction(function () use ($validated, $complaint) {
             $complaint->update([
                 'resolution_type' => $validated['resolution_type'],
                 'resolution_cost' => $validated['resolution_cost'],
-                'closing_date' => $validated['closing_date'],
-                'closing_city' => $validated['closing_city'],
+                'closing_date'    => $validated['closing_date'],
+                'closing_city'    => $validated['closing_city'],
             ]);
 
             // Generate Slot Tanda Tangan Form Closing Complain
@@ -269,7 +274,7 @@ class ComplaintController extends Controller
             foreach ($roles as $role) {
                 $complaint->approvals()->firstOrCreate([
                     'document_type' => 'form_closing',
-                    'role_label' => $role,
+                    'role_label'    => $role,
                 ]);
             }
         });
@@ -280,6 +285,8 @@ class ComplaintController extends Controller
     // CETAK PDF FORM CUSTOMER COMPLAIN
     public function printComplainPdf(Complaint $complaint)
     {
+        abort_unless(auth()->user()->canAccess('complaints.print_pdf'), 403, 'Anda tidak memiliki hak akses untuk mencetak PDF.');
+
         $complaint->load(['items', 'categories', 'problemFactors', 'attachments', 'labTests', 'approvals.user', 'creator']);
         $pdf = Pdf::loadView('pdf.form_complain', compact('complaint'))->setPaper('a4', 'portrait');
         return $pdf->stream('Form-Complain-' . str_replace('/', '-', $complaint->complaint_number) . '.pdf');
@@ -288,16 +295,18 @@ class ComplaintController extends Controller
     // CETAK PDF FORM CLOSING COMPLAIN
     public function printClosingPdf(Complaint $complaint)
     {
+        abort_unless(auth()->user()->canAccess('complaints.print_pdf'), 403, 'Anda tidak memiliki hak akses untuk mencetak PDF.');
+
         $complaint->load(['items', 'approvals.user']);
         $pdf = Pdf::loadView('pdf.form_closing', compact('complaint'))->setPaper('a4', 'portrait');
         return $pdf->stream('Form-Closing-' . str_replace('/', '-', $complaint->complaint_number) . '.pdf');
     }
 
-    // revisi
+    // REVISI SALES ADMIN
     public function reviseSales(Request $request, Complaint $complaint)
     {
         abort_if($complaint->workflow_status === 'closed', 403, 'Dokumen sudah closed dan tidak dapat direvisi.');
-        abort_unless(auth()->user()->hasDepartment(['sales', 'mr', 'admin']), 403);
+        abort_unless(auth()->user()->canAccess('complaints.revise_sales'), 403, 'Anda tidak memiliki hak akses revisi data Sales.');
 
         $validated = $request->validate([
             'customer_name'           => 'required|string|max:255',
@@ -316,63 +325,69 @@ class ComplaintController extends Controller
             'delete_attachments.*'    => 'integer',
         ]);
 
-        $complaint->update([
-            'customer_name'           => $validated['customer_name'],
-            'project_name'            => $validated['project_name'] ?? null,
-            'po_number'               => $validated['po_number'] ?? null,
-            'so_number'               => $validated['so_number'] ?? null,
-            'complaint_date'          => $validated['complaint_date'] ?? $complaint->complaint_date,
-            'customer_complaint_desc' => $validated['customer_complaint_desc'],
-            'customer_request'        => $validated['customer_request'] ?? null,
-        ]);
-
-        // Perbarui daftar produk terdampak
-        $complaint->items()->delete();
-        foreach ($validated['items'] as $item) {
-            $complaint->items()->create([
-                'product_type' => $item['product_type'],
-                'qty'          => $item['qty'],
-                'unit'         => $item['unit'],
+        DB::transaction(function () use ($validated, $request, $complaint) {
+            $complaint->update([
+                'customer_name'           => $validated['customer_name'],
+                'project_name'            => $validated['project_name'] ?? null,
+                'po_number'               => $validated['po_number'] ?? null,
+                'so_number'               => $validated['so_number'] ?? null,
+                'complaint_date'          => $validated['complaint_date'] ?? $complaint->complaint_date,
+                'customer_complaint_desc' => $validated['customer_complaint_desc'],
+                'customer_request'        => $validated['customer_request'] ?? null,
             ]);
-        }
 
-        // Hapus lampiran Sales yang dicentang untuk dihapus
-        if (!empty($validated['delete_attachments'])) {
-            $attachmentsToDelete = $complaint->attachments()
-                ->whereIn('id', $validated['delete_attachments'])
-                ->get();
-
-            foreach ($attachmentsToDelete as $att) {
-                Storage::disk('public')->delete($att->file_path);
-                $att->delete();
-            }
-        }
-
-        // Tambahkan lampiran baru jika ada
-        if ($request->hasFile('evidences')) {
-            foreach ($request->file('evidences') as $file) {
-                $path = $file->store('complaints/sales', 'public');
-                $complaint->attachments()->create([
-                    'file_path'   => $path,
-                    'stage'       => 'customer_evidence',
-                    'uploaded_by' => auth()->id(),
+            // Perbarui daftar produk terdampak
+            $complaint->items()->delete();
+            foreach ($validated['items'] as $item) {
+                $complaint->items()->create([
+                    'product_type' => $item['product_type'],
+                    'qty'          => $item['qty'],
+                    'unit'         => $item['unit'],
                 ]);
             }
-        }
 
-        $this->resetComplainApprovalsIfNeeded($complaint);
+            // Hapus lampiran Sales yang dicentang untuk dihapus
+            if (!empty($validated['delete_attachments'])) {
+                $attachmentsToDelete = $complaint->attachments()
+                    ->where('stage', 'customer_evidence')
+                    ->whereIn('id', $validated['delete_attachments'])
+                    ->get();
+
+                foreach ($attachmentsToDelete as $att) {
+                    Storage::disk('public')->delete($att->file_path);
+                    $att->delete();
+                }
+            }
+
+            // Tambahkan lampiran baru jika ada
+            if ($request->hasFile('evidences')) {
+                foreach ($request->file('evidences') as $file) {
+                    $path = $file->store('complaints/customer', 'public');
+                    $complaint->attachments()->create([
+                        'file_path'   => $path,
+                        'stage'       => 'customer_evidence',
+                        'uploaded_by' => auth()->id(),
+                    ]);
+                }
+            }
+
+            $this->resetComplainApprovalsIfNeeded($complaint);
+        });
 
         return back()->with('success', 'Revisi data keluhan (Sales Admin) berhasil disimpan.');
     }
 
+    // REVISI QC & PPIC
     public function reviseQc(Request $request, Complaint $complaint)
     {
         abort_if($complaint->workflow_status === 'closed', 403, 'Dokumen sudah closed dan tidak dapat direvisi.');
-        abort_unless(auth()->user()->hasDepartment(['qc', 'ppic', 'mr', 'admin']), 403);
+        abort_unless(auth()->user()->canAccess('complaints.revise_qc'), 403, 'Anda tidak memiliki hak akses revisi investigasi QC.');
 
         $validated = $request->validate([
             'category_ids'         => 'required|array|min:1',
+            'category_ids.*'       => 'exists:complaint_categories,id',
             'problem_ids'          => 'required|array|min:1',
+            'problem_ids.*'        => 'exists:problem_factors,id',
             'decision_status'      => 'required|in:diterima,ditolak',
             'rejection_reason'     => 'required_if:decision_status,ditolak|nullable|string',
             'root_cause_fact'      => 'required_if:decision_status,diterima|nullable|string',
@@ -384,52 +399,59 @@ class ComplaintController extends Controller
             'delete_attachments.*' => 'integer',
         ]);
 
-        $complaint->update([
-            'decision_status'  => $validated['decision_status'],
-            'rejection_reason' => $validated['decision_status'] === 'ditolak' ? $validated['rejection_reason'] : null,
-            'root_cause_fact'  => $validated['decision_status'] === 'diterima' ? $validated['root_cause_fact'] : null,
-            'conclusion'       => $validated['decision_status'] === 'diterima' ? $validated['conclusion'] : null,
-            'action_plan'      => $validated['decision_status'] === 'diterima' ? $validated['action_plan'] : null,
-            'improvement_plan' => $validated['decision_status'] === 'diterima' ? $validated['improvement_plan'] : null,
-            'investigated_by'  => auth()->id(),
-        ]);
+        DB::transaction(function () use ($validated, $request, $complaint) {
+            $userId = auth()->id();
 
-        $complaint->categories()->sync($validated['category_ids']);
-        $complaint->problemFactors()->sync($validated['problem_ids']);
+            $complaint->update([
+                'decision_status'  => $validated['decision_status'],
+                'rejection_reason' => $validated['decision_status'] === 'ditolak' ? $validated['rejection_reason'] : null,
+                'root_cause_fact'  => $validated['decision_status'] === 'diterima' ? $validated['root_cause_fact'] : null,
+                'conclusion'       => $validated['decision_status'] === 'diterima' ? $validated['conclusion'] : null,
+                'action_plan'      => $validated['decision_status'] === 'diterima' ? $validated['action_plan'] : null,
+                'improvement_plan' => $validated['decision_status'] === 'diterima' ? $validated['improvement_plan'] : null,
+                'investigated_by'  => $userId,
+            ]);
 
-        // Hapus lampiran QC yang dicentang untuk dihapus
-        if (!empty($validated['delete_attachments'])) {
-            $attachmentsToDelete = $complaint->attachments()
-                ->where('stage', 'qc_investigation')
-                ->whereIn('id', $validated['delete_attachments'])
-                ->get();
+            $catPivot = collect($validated['category_ids'])->mapWithKeys(fn($id) => [$id => ['assigned_by' => $userId]]);
+            $probPivot = collect($validated['problem_ids'])->mapWithKeys(fn($id) => [$id => ['assigned_by' => $userId]]);
+            $complaint->categories()->sync($catPivot);
+            $complaint->problemFactors()->sync($probPivot);
 
-            foreach ($attachmentsToDelete as $att) {
-                Storage::disk('public')->delete($att->file_path);
-                $att->delete();
+            // Hapus lampiran QC yang dicentang untuk dihapus
+            if (!empty($validated['delete_attachments'])) {
+                $attachmentsToDelete = $complaint->attachments()
+                    ->where('stage', 'qc_investigation')
+                    ->whereIn('id', $validated['delete_attachments'])
+                    ->get();
+
+                foreach ($attachmentsToDelete as $att) {
+                    Storage::disk('public')->delete($att->file_path);
+                    $att->delete();
+                }
             }
-        }
 
-        if ($request->hasFile('qc_evidences')) {
-            foreach ($request->file('qc_evidences') as $file) {
-                $path = $file->store('complaints/qc', 'public');
-                $complaint->attachments()->create([
-                    'file_path'   => $path,
-                    'stage'       => 'qc_investigation',
-                    'uploaded_by' => auth()->id(),
-                ]);
+            if ($request->hasFile('qc_evidences')) {
+                foreach ($request->file('qc_evidences') as $file) {
+                    $path = $file->store('complaints/qc', 'public');
+                    $complaint->attachments()->create([
+                        'file_path'   => $path,
+                        'stage'       => 'qc_investigation',
+                        'uploaded_by' => $userId,
+                    ]);
+                }
             }
-        }
 
-        $this->resetComplainApprovalsIfNeeded($complaint);
+            $this->resetComplainApprovalsIfNeeded($complaint);
+        });
 
         return back()->with('success', 'Revisi hasil investigasi (QC & PPIC) berhasil disimpan.');
     }
 
+    // REVISI FINANCE
     public function reviseFinance(Request $request, Complaint $complaint)
     {
         abort_if($complaint->workflow_status === 'closed', 403, 'Dokumen sudah closed dan tidak dapat direvisi.');
-        abort_unless(auth()->user()->hasDepartment(['finance', 'mr', 'admin']), 403);
+        abort_unless(auth()->user()->canAccess('complaints.finance'), 403, 'Anda tidak memiliki hak akses revisi Financial Check.');
 
         $validated = $request->validate([
             'invoice_number'  => 'required|string|max:100',
@@ -439,15 +461,17 @@ class ComplaintController extends Controller
             'finance_notes'   => 'nullable|string',
         ]);
 
-        $complaint->update([
-            'invoice_number'  => $validated['invoice_number'],
-            'payment_amount'  => $validated['payment_amount'],
-            'payment_date'    => $validated['payment_date'] ?? null,
-            'resolution_cost' => $validated['resolution_cost'] ?? 0,
-            'finance_notes'   => $validated['finance_notes'] ?? null,
-        ]);
+        DB::transaction(function () use ($validated, $complaint) {
+            $complaint->update([
+                'invoice_number'  => $validated['invoice_number'],
+                'payment_amount'  => $validated['payment_amount'],
+                'payment_date'    => $validated['payment_date'] ?? null,
+                'resolution_cost' => $validated['resolution_cost'] ?? 0,
+                'finance_notes'   => $validated['finance_notes'] ?? null,
+            ]);
 
-        $this->resetComplainApprovalsIfNeeded($complaint);
+            $this->resetComplainApprovalsIfNeeded($complaint);
+        });
 
         return back()->with('success', 'Revisi data Financial Check (Finance) berhasil disimpan.');
     }
@@ -463,8 +487,8 @@ class ComplaintController extends Controller
                 'approved_at' => null,
             ]);
 
-            if (in_array($complaint->workflow_status, ['in_progress_closing'])) {
-                $complaint->update(['workflow_status' => 'waiting_approval_complain']);
+            if ($complaint->workflow_status === 'in_progress_closing') {
+                $complaint->update(['workflow_status' => 'waiting_approval']);
             }
         }
     }

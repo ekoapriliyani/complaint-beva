@@ -9,12 +9,12 @@
                     ({{ strtoupper(auth()->user()->department) }})</p>
             </div>
 
-            @if (auth()->user()->hasDepartment('sales_admin'))
+            @can('complaints.create')
                 <a href="{{ route('complaints.create') }}"
                     class="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">
                     + Buat Tiket Keluhan Baru
                 </a>
-            @endif
+            @endcan
         </div>
 
         <!-- Flash Message -->
