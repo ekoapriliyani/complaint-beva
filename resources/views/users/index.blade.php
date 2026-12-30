@@ -2,7 +2,7 @@
     <div class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8" x-data="{
         openCreate: false,
         editModal: false,
-        editUser: { id: '', name: '', email: '', department: '', signature_url: null, remove_signature: false },
+        editUser: { id: '', name: '', email: '', whatsapp_number: '', receive_notifications: true, department: '', signature_url: null, remove_signature: false },
         openEdit(user) {
             this.editUser = { ...user, remove_signature: false };
             this.editModal = true;
@@ -63,6 +63,21 @@
                     <label class="mb-1 block text-xs font-semibold">Email Perusahaan *</label>
                     <input type="email" name="email" value="{{ old('email') }}" required
                         placeholder="nama@bevananda.com" class="w-full text-sm">
+                </div>
+
+                <div>
+                    <label class="mb-1 block text-xs font-semibold">Nomor WhatsApp</label>
+                    <input type="text" name="whatsapp_number" value="{{ old('whatsapp_number') }}"
+                        placeholder="Contoh: 6281234567890" class="w-full text-sm">
+                </div>
+
+                <div class="flex items-end pb-1">
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="receive_notifications" value="1"
+                            @checked(old('receive_notifications', true))
+                            class="rounded text-emerald-600 focus:ring-emerald-600">
+                        Aktifkan Notifikasi (WA &amp; Email)
+                    </label>
                 </div>
 
                 <div>
@@ -139,7 +154,8 @@
                         <tr>
                             <th class="px-4 py-3">No</th>
                             <th class="px-4 py-3">Nama Pengguna</th>
-                            <th class="px-4 py-3">Email</th>
+                            <th class="px-4 py-3">Email &amp; WA</th>
+                            <th class="px-4 py-3">Notifikasi</th>
                             <th class="px-4 py-3">Departemen / Role</th>
                             <th class="px-4 py-3">TTD Digital</th>
                             <th class="px-4 py-3 text-right">Aksi</th>
@@ -158,7 +174,25 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-xs text-gray-600 dark:text-gray-300">{{ $user->email }}</td>
+                                <td class="px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
+                                    <div>{{ $user->email }}</div>
+                                    @if ($user->whatsapp_number)
+                                        <div class="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">WA: {{ $user->whatsapp_number }}</div>
+                                    @else
+                                        <div class="mt-0.5 text-[11px] italic text-gray-400">WA: Belum diisi</div>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if ($user->receive_notifications)
+                                        <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                            Aktif
+                                        </span>
+                                    @else
+                                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-zinc-800 dark:text-gray-400">
+                                            Nonaktif
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="px-4 py-3">
                                     @php
                                         $badgeColor = match ($user->department) {
@@ -192,6 +226,8 @@
                                                 id: {{ $user->id }},
                                                 name: @js($user->name),
                                                 email: @js($user->email),
+                                                whatsapp_number: @js($user->whatsapp_number ?? ''),
+                                                receive_notifications: @js((bool) $user->receive_notifications),
                                                 department: @js($user->department),
                                                 signature_url: @js($user->signature_path ? asset('storage/' . $user->signature_path) : null)
                                             })"
@@ -215,7 +251,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-xs text-gray-500">
+                                <td colspan="7" class="px-4 py-8 text-center text-xs text-gray-500">
                                     Tidak ada data pengguna ditemukan.
                                 </td>
                             </tr>
@@ -257,6 +293,22 @@
                         <label class="mb-1 block text-xs font-semibold">Email Perusahaan *</label>
                         <input type="email" name="email" x-model="editUser.email" required
                             class="w-full text-sm">
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-semibold">Nomor WhatsApp</label>
+                            <input type="text" name="whatsapp_number" x-model="editUser.whatsapp_number"
+                                placeholder="6281234567890" class="w-full text-sm">
+                        </div>
+                        <div class="flex items-end pb-1">
+                            <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                                <input type="checkbox" name="receive_notifications" value="1"
+                                    x-model="editUser.receive_notifications"
+                                    class="rounded text-emerald-600 focus:ring-emerald-600">
+                                Aktifkan Notifikasi
+                            </label>
+                        </div>
                     </div>
 
                     <div>

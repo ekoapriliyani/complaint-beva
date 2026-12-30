@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Complaint extends Model
 {
@@ -52,6 +54,16 @@ class Complaint extends Model
         return $this->hasMany(ComplaintApproval::class);
     }
 
+    public function rootCauseFacts(): HasMany
+    {
+        return $this->hasMany(ComplaintRootCauseFact::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function customerComplaints(): HasMany
+    {
+        return $this->hasMany(ComplaintCustomerComplaint::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     // Relasi User
     public function creator()
     {
@@ -66,6 +78,11 @@ class Complaint extends Model
     public function financeChecker()
     {
         return $this->belongsTo(User::class, 'finance_checked_by');
+    }
+
+    public function picDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'pic_department_id');
     }
 
     // Helper Generate Nomor Dokumen: 001/BM/CC/XI/2026

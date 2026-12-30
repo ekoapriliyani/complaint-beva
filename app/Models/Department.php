@@ -28,4 +28,9 @@ class Department extends Model
     {
         return $this->hasMany(User::class, 'department', 'code');
     }
+
+    public function complaints(): HasMany
+    {
+        return $this->hasMany(Complaint::class, 'pic_department_id');
+    }
 }

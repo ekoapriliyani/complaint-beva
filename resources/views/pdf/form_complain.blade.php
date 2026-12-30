@@ -269,6 +269,97 @@
             height: auto;
             display: block;
         }
+
+        /* Halaman Lampiran Foto (2 Kolom) */
+        .attachments-page {
+            page-break-before: always;
+        }
+
+        .attachments-header {
+            text-align: center;
+            border-bottom: 1.5px solid #000000;
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+
+        .attachments-title {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 14pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        .attachments-subtitle {
+            font-size: 9.5pt;
+            color: #333333;
+            margin-top: 2px;
+        }
+
+        .photo-grid {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 10px;
+            table-layout: fixed;
+        }
+
+        .photo-grid tr {
+            page-break-inside: avoid;
+        }
+
+        .photo-cell {
+            width: 50%;
+            vertical-align: top;
+            border: 1.2px solid #000000;
+            padding: 8px;
+            background-color: #ffffff;
+        }
+
+        .photo-cell-empty {
+            width: 50%;
+            border: none;
+        }
+
+        .photo-wrapper {
+            text-align: center;
+            height: 205px;
+            line-height: 205px;
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 6px;
+            overflow: hidden;
+        }
+
+        .photo-wrapper img {
+            max-width: 100%;
+            max-height: 200px;
+            width: auto;
+            height: auto;
+            vertical-align: middle;
+        }
+
+        .photo-caption {
+            font-size: 8.5pt;
+            line-height: 1.3;
+            color: #111827;
+        }
+
+        .photo-source-badge {
+            display: inline-block;
+            font-size: 7.5pt;
+            font-weight: bold;
+            padding: 1.5px 6px;
+            border: 1px solid #000000;
+            background-color: #f3f4f6;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+        }
+
+        .photo-meta {
+            font-size: 7.8pt;
+            color: #4b5563;
+            margin-top: 2px;
+        }
     </style>
 </head>
 
@@ -317,7 +408,11 @@
 
         $appSalesAdmin = $getApproval(['Sales Admin']);
         $appQc = $getApproval(['Quality Control', 'QC']);
-        $appGudang = $getApproval(['Gudang', 'Warehouse']);
+        $picLabel = $complaint->picDepartment?->name ?? 'PIC';
+        $appPic = $getApproval(
+            array_values(array_unique(array_filter([$picLabel, 'PIC', 'Gudang', 'Warehouse']))),
+            ['Quality Control', 'QC', 'Direktur', 'Operation', 'Sales Admin']
+        );
         $appDirSales = $getApproval(['Direktur Sales', 'Sales'], ['Sales Admin']);
         $appDirOps = $getApproval(['Direktur Operation', 'Operation Plant Head', 'Operation', 'Operasional']);
         $appDirFin = $getApproval(['Direktur Keuangan', 'Keuangan', 'Finance']);
@@ -388,9 +483,33 @@
     <!-- 4. KOTAK UTAMA ISI FORM COMPLAIN (POINT A - F) -->
     <div class="main-box">
         <!-- Point A: Keluhan Customer -->
-        <div class="section-block">
+        <div class="section-block" style="page-break-inside: auto;">
             <div class="section-title">A. Keluhan Customer :</div>
-            <div class="section-content">{{ $complaint->customer_complaint_desc ?? '-' }}</div>
+            @if ($complaint->customerComplaints && $complaint->customerComplaints->isNotEmpty())
+                <div style="padding-left: 16px; font-size: 9.5pt;">
+                    @foreach ($complaint->customerComplaints as $ccIndex => $cc)
+                        <div style="margin-bottom: 10px; page-break-inside: avoid;">
+                            <div style="font-weight: normal; margin-bottom: 4px;">
+                                {{ $ccIndex + 1 }}. {{ $cc->title }}
+                            </div>
+                            @php
+                                $ccImgPath = $cc->image_path ? storage_path('app/public/' . $cc->image_path) : null;
+                            @endphp
+                            @if ($ccImgPath && file_exists($ccImgPath))
+                                <div style="margin: 4px 0 6px 14px; text-align: center;">
+                                    <img src="{{ $ccImgPath }}" alt="{{ $cc->title }}"
+                                        style="max-width: 100%; max-height: 230px; width: auto; height: auto; display: inline-block;">
+                                </div>
+                            @endif
+                            @if (filled($cc->description))
+                                <div style="padding-left: 14px; white-space: pre-line; text-align: justify;">{{ trim($cc->description) }}</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="section-content">{{ $complaint->customer_complaint_desc ?? '-' }}</div>
+            @endif
 
             <div class="sub-section">
                 <div class="sub-title">Hal yang diminta customer :</div>
@@ -399,9 +518,33 @@
         </div>
 
         <!-- Point B: Fakta (Root Cause) -->
-        <div class="section-block">
+        <div class="section-block" style="page-break-inside: auto;">
             <div class="section-title">B. Fakta (Root Cause) :</div>
-            <div class="section-content">{{ $complaint->root_cause_fact ?? '-' }}</div>
+            @if ($complaint->rootCauseFacts && $complaint->rootCauseFacts->isNotEmpty())
+                <div style="padding-left: 16px; font-size: 9.5pt;">
+                    @foreach ($complaint->rootCauseFacts as $factIndex => $fact)
+                        <div style="margin-bottom: 10px; page-break-inside: avoid;">
+                            <div style="font-weight: normal; margin-bottom: 4px;">
+                                {{ $factIndex + 1 }}. {{ $fact->title }}
+                            </div>
+                            @php
+                                $factImgPath = $fact->image_path ? storage_path('app/public/' . $fact->image_path) : null;
+                            @endphp
+                            @if ($factImgPath && file_exists($factImgPath))
+                                <div style="margin: 4px 0 6px 14px; text-align: center;">
+                                    <img src="{{ $factImgPath }}" alt="{{ $fact->title }}"
+                                        style="max-width: 100%; max-height: 230px; width: auto; height: auto; display: inline-block;">
+                                </div>
+                            @endif
+                            @if (filled($fact->description))
+                                <div style="padding-left: 14px; white-space: pre-line; text-align: justify;">{{ trim($fact->description) }}</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="section-content">{{ $complaint->root_cause_fact ?? '-' }}</div>
+            @endif
         </div>
 
         <!-- Point C: Kesimpulan -->
@@ -505,14 +648,14 @@
                                     @endif
                                 </td>
                                 <td style="width: 45%; text-align: right; padding-right: 4px;">
-                                    @if ($appGudang && $appGudang->status === 'approved')
-                                        @if ($sig = $getSigPath($appGudang->user))
-                                            <img src="{{ $sig }}" alt="TTD Gudang"
+                                    @if ($appPic && $appPic->status === 'approved')
+                                        @if ($sig = $getSigPath($appPic->user))
+                                            <img src="{{ $sig }}" alt="TTD {{ $picLabel }}"
                                                 class="signature-img-right">
                                         @endif
                                         <span class="approved-badge">
-                                            ({{ $appGudang->approved_at?->format('d/m/Y') }})</span>
-                                        <span class="approver-name">{{ $appGudang->user?->name }}</span>
+                                            ({{ $appPic->approved_at?->format('d/m/Y') }})</span>
+                                        <span class="approver-name">{{ $appPic->user?->name }}</span>
                                     @endif
                                 </td>
                             </tr>
@@ -567,7 +710,7 @@
                         <table class="inner-sig-table">
                             <tr>
                                 <td style="width: 55%; text-align: left; padding-left: 2px;">Quality Control</td>
-                                <td style="width: 45%; text-align: right; padding-right: 2px;">Gudang</td>
+                                <td style="width: 45%; text-align: right; padding-right: 2px;">{{ $picLabel }}</td>
                             </tr>
                         </table>
                     </td>
@@ -586,7 +729,80 @@
         </table>
     </div>
 
-    <!-- 5. FOOTER GAMBAR -->
+    <!-- 5. LAMPIRAN FOTO BUKTI LAPANGAN & HASIL UJI LAB (HALAMAN BERIKUTNYA - 2 KOLOM) -->
+    @php
+        $imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+        $stageLabels = [
+            'customer_evidence' => 'Foto Bukti Lapangan / Customer',
+            'qc_investigation' => 'Lampiran Hasil Uji Lab / Investigasi QC',
+        ];
+
+        $photoAttachments = ($complaint->attachments ?? collect())
+            ->whereIn('stage', ['customer_evidence', 'qc_investigation'])
+            ->map(function ($att) use ($imageExtensions, $stageLabels) {
+                $ext = strtolower(pathinfo((string) $att->file_path, PATHINFO_EXTENSION));
+                $fullPath = storage_path('app/public/' . $att->file_path);
+
+                if (! in_array($ext, $imageExtensions, true) || ! file_exists($fullPath)) {
+                    return null;
+                }
+
+                return (object) [
+                    'full_path' => $fullPath,
+                    'source_label' => $stageLabels[$att->stage] ?? ucwords(str_replace('_', ' ', (string) $att->stage)),
+                    'uploader_name' => $att->uploader?->name,
+                    'uploaded_at' => $att->created_at?->translatedFormat('d M Y'),
+                    'file_name' => basename((string) $att->file_path),
+                ];
+            })
+            ->filter()
+            ->values();
+    @endphp
+
+    @if ($photoAttachments->isNotEmpty())
+        <div class="attachments-page">
+            <div class="attachments-header">
+                <div class="attachments-title">LAMPIRAN FOTO BUKTI LAPANGAN &amp; HASIL UJI LAB</div>
+                <div class="attachments-subtitle">
+                    No. Dokumen: {{ $complaint->complaint_number }} &bull; Customer: {{ $complaint->customer_name }}
+                </div>
+            </div>
+
+            <table class="photo-grid">
+                @foreach ($photoAttachments->chunk(2) as $rowIndex => $rowPhotos)
+                    <tr>
+                        @foreach ($rowPhotos as $colIndex => $photo)
+                            @php
+                                $photoNumber = $rowIndex * 2 + $loop->iteration;
+                            @endphp
+                            <td class="photo-cell">
+                                <div class="photo-wrapper">
+                                    <img src="{{ $photo->full_path }}" alt="Lampiran Foto {{ $photoNumber }}">
+                                </div>
+                                <div class="photo-caption">
+                                    <div class="photo-source-badge">Foto {{ $photoNumber }} &bull; {{ $photo->source_label }}</div>
+                                    <div class="photo-meta">
+                                        @if ($photo->uploader_name)
+                                            Diunggah oleh: <strong>{{ $photo->uploader_name }}</strong>
+                                        @endif
+                                        @if ($photo->uploaded_at)
+                                            {{ $photo->uploader_name ? ' • ' : '' }}{{ $photo->uploaded_at }}
+                                        @endif
+                                    </div>
+                                </div>
+                            </td>
+                        @endforeach
+
+                        @if ($rowPhotos->count() === 1)
+                            <td class="photo-cell-empty"></td>
+                        @endif
+                    </tr>
+                @endforeach
+            </table>
+        </div>
+    @endif
+
+    <!-- 6. FOOTER GAMBAR -->
     @if (file_exists(public_path('images/footer.png')))
         <div class="footer-image">
             <img src="{{ public_path('images/footer.png') }}" alt="Footer Bevananda">

@@ -29,7 +29,7 @@
                         class="rounded-lg bg-gray-800 px-3 py-2 text-xs font-medium text-white hover:bg-gray-700">
                         Cetak PDF Form Complain
                     </a>
-                    @if (in_array($complaint->workflow_status, ['in_progress_closing', 'closed']))
+                    @if (in_array($complaint->workflow_status, ['in_progress_closing', 'closed', 'rejected']))
                         <a href="{{ route('complaints.pdf.closing', $complaint) }}" target="_blank"
                             class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800">
                             Cetak PDF Form Closing
@@ -104,8 +104,32 @@
                         <div class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                             <div class="rounded-lg bg-gray-50 p-3 dark:bg-zinc-800/50">
                                 <span class="block text-xs text-gray-500">Keluhan Customer:</span>
-                                <p class="mt-1 whitespace-pre-line text-gray-900 dark:text-white">
-                                    {{ $complaint->customer_complaint_desc }}</p>
+                                @if ($complaint->customerComplaints->isNotEmpty())
+                                    <ol class="mt-2 space-y-3">
+                                        @foreach ($complaint->customerComplaints as $idx => $entry)
+                                            <li class="rounded-lg border border-gray-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
+                                                <div class="font-semibold text-gray-900 dark:text-white">
+                                                    {{ $idx + 1 }}. {{ $entry->title }}
+                                                </div>
+                                                @if ($entry->image_path)
+                                                    <div class="my-2">
+                                                        <a href="{{ asset('storage/' . $entry->image_path) }}" target="_blank">
+                                                            <img src="{{ asset('storage/' . $entry->image_path) }}"
+                                                                alt="{{ $entry->title }}"
+                                                                class="max-h-64 rounded-lg border border-gray-200 bg-white object-contain dark:border-zinc-700">
+                                                        </a>
+                                                    </div>
+                                                @endif
+                                                @if ($entry->description)
+                                                    <p class="mt-1 whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $entry->description }}</p>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ol>
+                                @else
+                                    <p class="mt-1 whitespace-pre-line text-gray-900 dark:text-white">
+                                        {{ $complaint->customer_complaint_desc }}</p>
+                                @endif
                             </div>
                             <div class="rounded-lg bg-gray-50 p-3 dark:bg-zinc-800/50">
                                 <span class="block text-xs text-gray-500">Hal yang Diminta:</span>
@@ -217,9 +241,80 @@
                                 </template>
                             </div>
 
-                            <div>
-                                <label class="mb-1 block text-xs font-semibold">Uraian Keluhan Customer *</label>
-                                <textarea name="customer_complaint_desc" rows="3" required class="w-full text-sm">{{ $complaint->customer_complaint_desc }}</textarea>
+                            <div class="space-y-3" x-data="{
+                                reviseComplaints: @js(
+                                    $complaint->customerComplaints->isNotEmpty()
+                                        ? $complaint->customerComplaints->map(fn ($c) => [
+                                            'title' => $c->title,
+                                            'description' => $c->description ?? '',
+                                            'existing_image' => $c->image_path ?? '',
+                                            'image_url' => $c->image_path ? asset('storage/' . $c->image_path) : '',
+                                            'remove_image' => false,
+                                        ])->values()->all()
+                                        : [[
+                                            'title' => $complaint->customer_complaint_desc ? 'Keluhan Customer' : '',
+                                            'description' => $complaint->customer_complaint_desc ?? '',
+                                            'existing_image' => '',
+                                            'image_url' => '',
+                                            'remove_image' => false,
+                                        ]]
+                                ),
+                                addReviseComplaint() {
+                                    this.reviseComplaints.push({ title: '', description: '', existing_image: '', image_url: '', remove_image: false });
+                                },
+                                removeReviseComplaint(index) {
+                                    if (this.reviseComplaints.length > 1) this.reviseComplaints.splice(index, 1);
+                                }
+                            }">
+                                <div class="flex items-center justify-between">
+                                    <label class="block text-xs font-semibold">Uraian Keluhan Customer *</label>
+                                    <button type="button" @click="addReviseComplaint()"
+                                        class="cursor-pointer rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                                        + Tambah Keluhan
+                                    </button>
+                                </div>
+
+                                <template x-for="(entry, index) in reviseComplaints" :key="index">
+                                    <div class="space-y-2.5 rounded-lg border border-indigo-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-bold text-gray-700 dark:text-gray-200" x-text="`Keluhan #${index + 1}`"></span>
+                                            <button type="button" @click="removeReviseComplaint(index)" x-show="reviseComplaints.length > 1"
+                                                class="cursor-pointer text-xs font-semibold text-rose-600 hover:underline">
+                                                Hapus Keluhan
+                                            </button>
+                                        </div>
+
+                                        <div>
+                                            <label class="mb-1 block text-[11px] font-semibold">Judul Keluhan *</label>
+                                            <input type="text" :name="`customer_complaints[${index}][title]`" x-model="entry.title" required
+                                                placeholder="Contoh: Kawat las lepas pada panel mesh"
+                                                class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                                        </div>
+
+                                        <div>
+                                            <label class="mb-1 block text-[11px] font-semibold">Gambar Keluhan (Opsional - JPG/PNG/WEBP, Maks. 5MB)</label>
+                                            <input type="hidden" :name="`customer_complaints[${index}][existing_image]`" :value="entry.existing_image">
+                                            <template x-if="entry.image_url">
+                                                <div class="mb-2 flex items-center justify-between gap-2 rounded border border-gray-200 bg-gray-50 p-2 dark:border-zinc-700 dark:bg-zinc-800">
+                                                    <img :src="entry.image_url" class="h-14 w-auto rounded object-contain">
+                                                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-rose-600">
+                                                        <input type="checkbox" :name="`customer_complaints[${index}][remove_image]`" value="1" x-model="entry.remove_image" class="rounded text-rose-600">
+                                                        Hapus gambar
+                                                    </label>
+                                                </div>
+                                            </template>
+                                            <input type="file" :name="`customer_complaints[${index}][image]`" accept="image/jpeg,image/png,image/webp"
+                                                class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                                        </div>
+
+                                        <div>
+                                            <label class="mb-1 block text-[11px] font-semibold">Deskripsi Keluhan</label>
+                                            <textarea :name="`customer_complaints[${index}][description]`" x-model="entry.description" rows="2"
+                                                placeholder="Uraikan detail keluhan customer..."
+                                                class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800"></textarea>
+                                        </div>
+                                    </div>
+                                </template>
                             </div>
 
                             <div>
@@ -303,6 +398,11 @@
                                     <span
                                         class="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{{ $prob->name }}</span>
                                 @endforeach
+                                @if ($complaint->picDepartment)
+                                    <span class="ml-2 text-xs font-semibold text-gray-500">Departemen PIC:</span>
+                                    <span
+                                        class="rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800">{{ $complaint->picDepartment->name }}</span>
+                                @endif
                             </div>
 
                             @if ($complaint->decision_status === 'ditolak')
@@ -311,9 +411,33 @@
                                 </div>
                             @else
                                 <div class="space-y-3 text-sm">
-                                    <div><strong class="text-gray-700 dark:text-gray-300">B. Fakta (Root
-                                            Cause):</strong>
-                                        <p class="mt-1 whitespace-pre-line">{{ $complaint->root_cause_fact }}</p>
+                                    <div>
+                                        <strong class="text-gray-700 dark:text-gray-300">B. Fakta (Root Cause):</strong>
+                                        @if ($complaint->rootCauseFacts->isNotEmpty())
+                                            <ol class="mt-2 space-y-4">
+                                                @foreach ($complaint->rootCauseFacts as $idx => $fact)
+                                                    <li class="rounded-lg border border-gray-200 bg-gray-50/60 p-3 dark:border-zinc-700 dark:bg-zinc-800/40">
+                                                        <div class="font-semibold text-gray-900 dark:text-white">
+                                                            {{ $idx + 1 }}. {{ $fact->title }}
+                                                        </div>
+                                                        @if ($fact->image_path)
+                                                            <div class="my-2">
+                                                                <a href="{{ asset('storage/' . $fact->image_path) }}" target="_blank">
+                                                                    <img src="{{ asset('storage/' . $fact->image_path) }}"
+                                                                        alt="{{ $fact->title }}"
+                                                                        class="max-h-64 rounded-lg border border-gray-200 bg-white object-contain dark:border-zinc-700">
+                                                                </a>
+                                                            </div>
+                                                        @endif
+                                                        @if ($fact->description)
+                                                            <p class="mt-1 whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $fact->description }}</p>
+                                                        @endif
+                                                    </li>
+                                                @endforeach
+                                            </ol>
+                                        @else
+                                            <p class="mt-1 whitespace-pre-line">{{ $complaint->root_cause_fact }}</p>
+                                        @endif
                                     </div>
                                     <div><strong class="text-gray-700 dark:text-gray-300">C. Kesimpulan:</strong>
                                         <p class="mt-1 whitespace-pre-line">{{ $complaint->conclusion }}</p>
@@ -371,6 +495,22 @@
                                     </div>
                                 </div>
 
+                                <div>
+                                    <label for="revise_pic_department_id" class="mb-1.5 block text-xs font-semibold">Departemen PIC Keluhan *</label>
+                                    <select id="revise_pic_department_id" name="pic_department_id" required
+                                        class="w-full rounded-lg border-gray-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                                        <option value="">-- Pilih Departemen PIC --</option>
+                                        @foreach ($departments as $dept)
+                                            <option value="{{ $dept->id }}" @selected(old('pic_department_id', $complaint->pic_department_id) == $dept->id)>
+                                                {{ $dept->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('pic_department_id')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                    @enderror
+                                </div>
+
                                 <div class="flex gap-4 text-xs font-medium">
                                     <label class="inline-flex items-center gap-1.5 text-emerald-700">
                                         <input type="radio" name="decision_status" value="diterima"
@@ -390,10 +530,82 @@
                                     <textarea name="rejection_reason" rows="2" class="w-full text-sm">{{ $complaint->rejection_reason }}</textarea>
                                 </div>
 
-                                <div x-show="decision === 'diterima'" class="space-y-3">
-                                    <div>
-                                        <label class="mb-1 block text-xs font-semibold">B. Fakta (Root Cause) *</label>
-                                        <textarea name="root_cause_fact" rows="2" class="w-full text-sm">{{ $complaint->root_cause_fact }}</textarea>
+                                <div x-show="decision === 'diterima'" class="space-y-3"
+                                    x-data="{
+                                        reviseFacts: @js(
+                                            $complaint->rootCauseFacts->isNotEmpty()
+                                                ? $complaint->rootCauseFacts->map(fn ($f) => [
+                                                    'title' => $f->title,
+                                                    'description' => $f->description ?? '',
+                                                    'existing_image' => $f->image_path ?? '',
+                                                    'image_url' => $f->image_path ? asset('storage/' . $f->image_path) : '',
+                                                    'remove_image' => false,
+                                                ])->values()->all()
+                                                : [[
+                                                    'title' => $complaint->root_cause_fact ? 'Temuan Root Cause' : '',
+                                                    'description' => $complaint->root_cause_fact ?? '',
+                                                    'existing_image' => '',
+                                                    'image_url' => '',
+                                                    'remove_image' => false,
+                                                ]]
+                                        ),
+                                        addReviseFact() {
+                                            this.reviseFacts.push({ title: '', description: '', existing_image: '', image_url: '', remove_image: false });
+                                        },
+                                        removeReviseFact(index) {
+                                            if (this.reviseFacts.length > 1) this.reviseFacts.splice(index, 1);
+                                        }
+                                    }">
+                                    <div class="space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <label class="block text-xs font-semibold">B. Fakta (Root Cause) *</label>
+                                            <button type="button" @click="addReviseFact()"
+                                                class="cursor-pointer rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                                                + Tambah Fakta
+                                            </button>
+                                        </div>
+
+                                        <template x-for="(fact, index) in reviseFacts" :key="index">
+                                            <div class="space-y-2.5 rounded-lg border border-amber-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-xs font-bold text-gray-700 dark:text-gray-200" x-text="`Fakta #${index + 1}`"></span>
+                                                    <button type="button" @click="removeReviseFact(index)" x-show="reviseFacts.length > 1"
+                                                        class="cursor-pointer text-xs font-semibold text-rose-600 hover:underline">
+                                                        Hapus Fakta
+                                                    </button>
+                                                </div>
+
+                                                <div>
+                                                    <label class="mb-1 block text-[11px] font-semibold">Judul Fakta *</label>
+                                                    <input type="text" :name="`root_cause_facts[${index}][title]`" x-model="fact.title"
+                                                        placeholder="Contoh: Jarak lubang yang tidak seragam"
+                                                        class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                                                </div>
+
+                                                <div>
+                                                    <label class="mb-1 block text-[11px] font-semibold">Gambar Fakta (Opsional - JPG/PNG/WEBP, Maks. 5MB)</label>
+                                                    <input type="hidden" :name="`root_cause_facts[${index}][existing_image]`" :value="fact.existing_image">
+                                                    <template x-if="fact.image_url">
+                                                        <div class="mb-2 flex items-center justify-between gap-2 rounded border border-gray-200 bg-gray-50 p-2 dark:border-zinc-700 dark:bg-zinc-800">
+                                                            <img :src="fact.image_url" class="h-14 w-auto rounded object-contain">
+                                                            <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-rose-600">
+                                                                <input type="checkbox" :name="`root_cause_facts[${index}][remove_image]`" value="1" x-model="fact.remove_image" class="rounded text-rose-600">
+                                                                Hapus gambar
+                                                            </label>
+                                                        </div>
+                                                    </template>
+                                                    <input type="file" :name="`root_cause_facts[${index}][image]`" accept="image/jpeg,image/png,image/webp"
+                                                        class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                                                </div>
+
+                                                <div>
+                                                    <label class="mb-1 block text-[11px] font-semibold">Deskripsi Fakta</label>
+                                                    <textarea :name="`root_cause_facts[${index}][description]`" x-model="fact.description" rows="2"
+                                                        placeholder="Uraikan temuan fakta lapangan & akar masalah..."
+                                                        class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800"></textarea>
+                                                </div>
+                                            </div>
+                                        </template>
                                     </div>
                                     <div>
                                         <label class="mb-1 block text-xs font-semibold">C. Kesimpulan *</label>
@@ -637,6 +849,16 @@
                                                             Approve
                                                         </button>
                                                     </form>
+                                                @elseif ($isApproved && auth()->user()->canAccess('complaints.approve'))
+                                                    <form method="POST"
+                                                        action="{{ route('complaints.unapprove', [$complaint, $app]) }}"
+                                                        onsubmit="return confirm('Batalkan approval ({{ $app->role_label }})? Status dokumen akan dibuka kembali agar dapat direvisi/diedit.')">
+                                                        @csrf
+                                                        <button type="submit"
+                                                            class="shrink-0 cursor-pointer rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60">
+                                                            Unapprove
+                                                        </button>
+                                                    </form>
                                                 @endif
                                             </div>
                                         </div>
@@ -733,6 +955,23 @@
                         </div>
                     </div>
 
+                    <!-- Departemen PIC Keluhan -->
+                    <div>
+                        <label for="pic_department_id" class="mb-2 block text-sm font-semibold">Departemen PIC Keluhan *</label>
+                        <select id="pic_department_id" name="pic_department_id" required
+                            class="w-full rounded-lg border-gray-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                            <option value="">-- Pilih Departemen PIC --</option>
+                            @foreach ($departments as $dept)
+                                <option value="{{ $dept->id }}" @selected(old('pic_department_id', $complaint->pic_department_id) == $dept->id)>
+                                    {{ $dept->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('pic_department_id')
+                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <!-- Keputusan Keluhan -->
                     <div>
                         <label class="mb-2 block text-sm font-semibold">Keputusan Status Keluhan *</label>
@@ -756,11 +995,54 @@
                     </div>
 
                     <!-- Jika Diterima: Bagian B - E -->
-                    <div x-show="decision === 'diterima'" class="space-y-4">
-                        <div>
-                            <label class="mb-1 block text-sm font-medium">B. Fakta (Root Cause) *</label>
-                            <textarea name="root_cause_fact" rows="3" class="w-full rounded-lg border-gray-300 text-sm dark:bg-zinc-800"
-                                placeholder="Uraikan temuan fakta lapangan & akar masalah..."></textarea>
+                    <div x-show="decision === 'diterima'" class="space-y-4"
+                        x-data="{
+                            facts: [{ title: '', description: '' }],
+                            addFact() { this.facts.push({ title: '', description: '' }); },
+                            removeFact(index) { if (this.facts.length > 1) this.facts.splice(index, 1); }
+                        }">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-sm font-semibold">B. Fakta (Root Cause) *</label>
+                                <button type="button" @click="addFact()"
+                                    class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                                    + Tambah Fakta
+                                </button>
+                            </div>
+
+                            <template x-for="(fact, index) in facts" :key="index">
+                                <div class="space-y-3 rounded-lg border border-amber-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-800">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-200"
+                                            x-text="`Fakta #${index + 1}`"></span>
+                                        <button type="button" @click="removeFact(index)" x-show="facts.length > 1"
+                                            class="cursor-pointer text-xs font-semibold text-rose-600 hover:underline">
+                                            Hapus Fakta
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium">Judul Fakta *</label>
+                                        <input type="text" :name="`root_cause_facts[${index}][title]`" x-model="fact.title"
+                                            placeholder="Contoh: Jarak lubang yang tidak seragam"
+                                            class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium">Gambar Fakta (Opsional - JPG/PNG/WEBP, Maks. 5MB)</label>
+                                        <input type="file" :name="`root_cause_facts[${index}][image]`"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium">Deskripsi Fakta</label>
+                                        <textarea :name="`root_cause_facts[${index}][description]`" x-model="fact.description" rows="3"
+                                            placeholder="Uraikan temuan fakta lapangan & akar masalah..."
+                                            class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
 
                         <div>
@@ -842,8 +1124,8 @@
             </div>
         @endif
 
-        <!-- 3. PANEL CLOSING COMPLAIN (Status: in_progress_closing) -->
-        @if ($complaint->workflow_status === 'in_progress_closing' && auth()->user()->canAccess('complaints.revise_qc'))
+        <!-- 3. PANEL CLOSING COMPLAIN (Status: in_progress_closing / rejected) -->
+        @if (in_array($complaint->workflow_status, ['in_progress_closing', 'rejected']) && auth()->user()->canAccess('complaints.revise_qc'))
             <div class="space-y-4 rounded-xl border-2 border-purple-300 bg-purple-50/60 p-6 dark:bg-zinc-900">
                 <h2 class="text-lg font-bold text-gray-900 dark:text-white">Panel Pengajuan Form Closing Complain</h2>
                 <form method="POST" action="{{ route('complaints.close', $complaint) }}"

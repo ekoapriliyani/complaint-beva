@@ -14,14 +14,25 @@ use Livewire\Component;
 class Dashboard extends Component
 {
     public string $preset = 'all';
+
+    public string $complaintType = 'all';
+
     public ?string $startDate = null;
+
     public ?string $endDate = null;
 
     public function mount(): void
     {
         $this->preset = 'all';
+        $this->complaintType = 'all';
         $this->startDate = null;
         $this->endDate = null;
+    }
+
+    public function applyComplaintType(string $type): void
+    {
+        $this->complaintType = in_array($type, ['all', 'reguler', 'project'], true) ? $type : 'all';
+        $this->dispatchChartUpdate();
     }
 
     public function applyPreset(string $preset): void
@@ -31,28 +42,28 @@ class Dashboard extends Component
         match ($preset) {
             'today' => [
                 $this->startDate = now()->toDateString(),
-                $this->endDate   = now()->toDateString(),
+                $this->endDate = now()->toDateString(),
             ],
             'last_30_days' => [
                 $this->startDate = now()->subDays(29)->toDateString(),
-                $this->endDate   = now()->toDateString(),
+                $this->endDate = now()->toDateString(),
             ],
             'this_month' => [
                 $this->startDate = now()->startOfMonth()->toDateString(),
-                $this->endDate   = now()->endOfMonth()->toDateString(),
+                $this->endDate = now()->endOfMonth()->toDateString(),
             ],
             'this_quarter' => [
                 $this->startDate = now()->firstOfQuarter()->toDateString(),
-                $this->endDate   = now()->lastOfQuarter()->toDateString(),
+                $this->endDate = now()->lastOfQuarter()->toDateString(),
             ],
             'this_year' => [
                 $this->startDate = now()->startOfYear()->toDateString(),
-                $this->endDate   = now()->endOfYear()->toDateString(),
+                $this->endDate = now()->endOfYear()->toDateString(),
             ],
             default => [
-                $this->preset    = 'all',
+                $this->preset = 'all',
                 $this->startDate = null,
-                $this->endDate   = null,
+                $this->endDate = null,
             ],
         };
 
@@ -79,6 +90,7 @@ class Dashboard extends Component
 
     public function resetFilters(): void
     {
+        $this->complaintType = 'all';
         $this->applyPreset('all');
     }
 
@@ -102,26 +114,27 @@ class Dashboard extends Component
             'complaint_status',
             'approval_status',
             'state',
-        ])->first(fn($col) => in_array($col, $columns, true));
+        ])->first(fn ($col) => in_array($col, $columns, true));
 
         $decisionColumn = collect([
             'decision',
             'complaint_decision',
             'keputusan',
             'result',
-        ])->first(fn($col) => in_array($col, $columns, true));
+        ])->first(fn ($col) => in_array($col, $columns, true));
 
         $closedDateColumn = collect(['closed_at', 'closing_date'])
-            ->first(fn($col) => in_array($col, $columns, true));
+            ->first(fn ($col) => in_array($col, $columns, true));
 
         $rejectedDateColumn = collect(['rejected_at'])
-            ->first(fn($col) => in_array($col, $columns, true));
+            ->first(fn ($col) => in_array($col, $columns, true));
 
-        // Base Query dengan Filter Rentang Tanggal
+        // Base Query dengan Filter Rentang Tanggal & Tipe Keluhan
         $baseQuery = function () {
             return Complaint::query()
-                ->when($this->startDate, fn($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
-                ->when($this->endDate, fn($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate));
+                ->when($this->complaintType !== 'all', fn ($q) => $q->where('complaints.complaint_type', $this->complaintType))
+                ->when($this->startDate, fn ($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
+                ->when($this->endDate, fn ($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate));
         };
 
         // Filter Ditolak (Rejected)
@@ -136,7 +149,7 @@ class Dashboard extends Component
                 if ($rejectedDateColumn) {
                     $q->orWhereNotNull($rejectedDateColumn);
                 }
-                $q->orWhereHas('approvals', fn($app) => $app->where('status', 'rejected'));
+                $q->orWhereHas('approvals', fn ($app) => $app->where('status', 'rejected'));
             });
         };
 
@@ -153,7 +166,7 @@ class Dashboard extends Component
                     if ($closedDateColumn) {
                         $q->orWhereNotNull($closedDateColumn);
                     }
-                    if (! $workflowColumn && !$decisionColumn && ! $closedDateColumn) {
+                    if (! $workflowColumn && ! $decisionColumn && ! $closedDateColumn) {
                         $q->orWhereHas('approvals', function ($app) {
                             $app->where('document_type', 'form_closing')->where('status', 'approved');
                         });
@@ -163,19 +176,19 @@ class Dashboard extends Component
 
         // 1. KPI Utama
         $totalComplaints = $baseQuery()->count();
-        $rejectedCount   = $baseQuery()->where($applyRejectedFilter)->count();
-        $closedCount     = $baseQuery()->where($applyClosedFilter)->count();
-        $openCount       = max($totalComplaints - $closedCount - $rejectedCount, 0);
+        $rejectedCount = $baseQuery()->where($applyRejectedFilter)->count();
+        $closedCount = $baseQuery()->where($applyClosedFilter)->count();
+        $openCount = max($totalComplaints - $closedCount - $rejectedCount, 0);
 
         // 2. Total Biaya Klaim / Penyelesaian (Hanya kasus yang tidak ditolak)
         $hasResolutionCost = in_array('resolution_cost', $columns, true);
-        $hasPaymentAmount  = in_array('payment_amount', $columns, true);
+        $hasPaymentAmount = in_array('payment_amount', $columns, true);
 
         $costExpr = match (true) {
             $hasResolutionCost && $hasPaymentAmount => DB::raw('COALESCE(resolution_cost, payment_amount, 0)'),
-            $hasResolutionCost                      => DB::raw('COALESCE(resolution_cost, 0)'),
-            $hasPaymentAmount                       => DB::raw('COALESCE(payment_amount, 0)'),
-            default                                 => null,
+            $hasResolutionCost => DB::raw('COALESCE(resolution_cost, 0)'),
+            $hasPaymentAmount => DB::raw('COALESCE(payment_amount, 0)'),
+            default => null,
         };
 
         $filteredCost = $costExpr
@@ -189,45 +202,49 @@ class Dashboard extends Component
         // 3. Statistik Keputusan Penyelesaian (Untuk Donut Chart)
         $hasResolutionType = in_array('resolution_type', $columns, true);
         $resolutionStats = [
-            'tidak_ada'    => $hasResolutionType ? $baseQuery()->whereNot($applyRejectedFilter)->where('resolution_type', 'tidak_ada')->count() : 0,
+            'tidak_ada' => $hasResolutionType ? $baseQuery()->whereNot($applyRejectedFilter)->where('resolution_type', 'tidak_ada')->count() : 0,
             'ganti_produk' => $hasResolutionType ? $baseQuery()->whereNot($applyRejectedFilter)->where('resolution_type', 'ganti_produk')->count() : 0,
-            'repair'       => $hasResolutionType ? $baseQuery()->whereNot($applyRejectedFilter)->where('resolution_type', 'repair')->count() : 0,
+            'repair' => $hasResolutionType ? $baseQuery()->whereNot($applyRejectedFilter)->where('resolution_type', 'repair')->count() : 0,
         ];
 
         // 4. Data Grafik Tren (Otomatis Harian jika <= 45 hari, Bulanan jika > 45 hari)
-        $trendLabels   = [];
-        $trendTotal    = [];
-        $trendClosed   = [];
+        $trendLabels = [];
+        $trendTotal = [];
+        $trendClosed = [];
         $trendRejected = [];
 
         $startCarbon = $this->startDate ? Carbon::parse($this->startDate)->startOfDay() : now()->subMonths(5)->startOfMonth();
-        $endCarbon   = $this->endDate ? Carbon::parse($this->endDate)->endOfDay() : now()->endOfMonth();
-        $diffDays    = $startCarbon->diffInDays($endCarbon);
+        $endCarbon = $this->endDate ? Carbon::parse($this->endDate)->endOfDay() : now()->endOfMonth();
+        $diffDays = $startCarbon->diffInDays($endCarbon);
+
+        $trendBaseQuery = fn () => Complaint::query()
+            ->when($this->complaintType !== 'all', fn ($q) => $q->where('complaint_type', $this->complaintType));
 
         if ($this->startDate && $this->endDate && $diffDays <= 45) {
             foreach (CarbonPeriod::create($startCarbon, '1 day', $endCarbon) as $day) {
-                $trendLabels[]   = $day->translatedFormat('d M');
-                $trendTotal[]    = Complaint::whereDate('created_at', $day->toDateString())->count();
-                $trendClosed[]   = Complaint::where($applyClosedFilter)->whereDate('created_at', $day->toDateString())->count();
-                $trendRejected[] = Complaint::where($applyRejectedFilter)->whereDate('created_at', $day->toDateString())->count();
+                $trendLabels[] = $day->translatedFormat('d M');
+                $trendTotal[] = $trendBaseQuery()->whereDate('created_at', $day->toDateString())->count();
+                $trendClosed[] = $trendBaseQuery()->where($applyClosedFilter)->whereDate('created_at', $day->toDateString())->count();
+                $trendRejected[] = $trendBaseQuery()->where($applyRejectedFilter)->whereDate('created_at', $day->toDateString())->count();
             }
         } else {
             $monthStart = $startCarbon->copy()->startOfMonth();
-            $monthEnd   = $endCarbon->copy()->startOfMonth();
+            $monthEnd = $endCarbon->copy()->startOfMonth();
             foreach (CarbonPeriod::create($monthStart, '1 month', $monthEnd) as $month) {
-                $trendLabels[]   = $month->translatedFormat('M Y');
-                $trendTotal[]    = Complaint::whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
-                $trendClosed[]   = Complaint::where($applyClosedFilter)->whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
-                $trendRejected[] = Complaint::where($applyRejectedFilter)->whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
+                $trendLabels[] = $month->translatedFormat('M Y');
+                $trendTotal[] = $trendBaseQuery()->whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
+                $trendClosed[] = $trendBaseQuery()->where($applyClosedFilter)->whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
+                $trendRejected[] = $trendBaseQuery()->where($applyRejectedFilter)->whereYear('created_at', $month->year)->whereMonth('created_at', $month->month)->count();
             }
         }
 
-        // 5. Top 6 Kategori Keluhan & Faktor 4M (Terkait dengan filter tanggal)
+        // 5. Top 6 Kategori Keluhan & Faktor 4M (Terkait dengan filter tanggal & tipe keluhan)
         $topCategories = DB::table('complaint_category_pivot')
             ->join('complaint_categories', 'complaint_category_pivot.complaint_category_id', '=', 'complaint_categories.id')
             ->join('complaints', 'complaint_category_pivot.complaint_id', '=', 'complaints.id')
-            ->when($this->startDate, fn($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
-            ->when($this->endDate, fn($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate))
+            ->when($this->complaintType !== 'all', fn ($q) => $q->where('complaints.complaint_type', $this->complaintType))
+            ->when($this->startDate, fn ($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
+            ->when($this->endDate, fn ($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate))
             ->select('complaint_categories.name', DB::raw('COUNT(*) as total'))
             ->groupBy('complaint_categories.id', 'complaint_categories.name')
             ->orderByDesc('total')
@@ -237,12 +254,24 @@ class Dashboard extends Component
         $topProblemFactors = DB::table('complaint_problem_pivot')
             ->join('problem_factors', 'complaint_problem_pivot.problem_factor_id', '=', 'problem_factors.id')
             ->join('complaints', 'complaint_problem_pivot.complaint_id', '=', 'complaints.id')
-            ->when($this->startDate, fn($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
-            ->when($this->endDate, fn($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate))
+            ->when($this->complaintType !== 'all', fn ($q) => $q->where('complaints.complaint_type', $this->complaintType))
+            ->when($this->startDate, fn ($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
+            ->when($this->endDate, fn ($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate))
             ->select('problem_factors.name', DB::raw('COUNT(*) as total'))
             ->groupBy('problem_factors.id', 'problem_factors.name')
             ->orderByDesc('total')
             ->limit(6)
+            ->get();
+
+        $topDepartments = DB::table('complaints')
+            ->join('departments', 'complaints.pic_department_id', '=', 'departments.id')
+            ->when($this->complaintType !== 'all', fn ($q) => $q->where('complaints.complaint_type', $this->complaintType))
+            ->when($this->startDate, fn ($q) => $q->whereDate('complaints.created_at', '>=', $this->startDate))
+            ->when($this->endDate, fn ($q) => $q->whereDate('complaints.created_at', '<=', $this->endDate))
+            ->select('departments.name', DB::raw('COUNT(*) as total'))
+            ->groupBy('departments.id', 'departments.name')
+            ->orderByDesc('total')
+            ->limit(10)
             ->get();
 
         // 6. Antrean Approval Aktif (Selalu real-time tanpa terpotong filter tanggal agar tidak terlewat)
@@ -274,13 +303,13 @@ class Dashboard extends Component
 
         if ($user->department !== 'admin') {
             $roleKeywords = match ($user->department) {
-                'sales'                       => ['Sales Admin'],
-                'qc'                          => ['Quality Control'],
-                'ppic'                        => ['PPIC'],
-                'director_sales'              => ['Direktur Sales'],
-                'director_operation'          => ['Direktur Operation'],
+                'sales' => ['Sales Admin'],
+                'qc' => ['Quality Control'],
+                'ppic' => ['PPIC'],
+                'director_sales' => ['Direktur Sales'],
+                'director_operation' => ['Direktur Operation'],
                 'finance', 'director_finance' => ['Direktur Keuangan', 'Finance'],
-                default                       => [$user->department],
+                default => [$user->department],
             };
 
             $pendingApprovalsQuery->where(function ($q) use ($roleKeywords) {
@@ -312,6 +341,7 @@ class Dashboard extends Component
 
                 if ($isRejected) {
                     $item->computed_status = 'rejected';
+
                     return $item;
                 }
 
@@ -326,19 +356,19 @@ class Dashboard extends Component
             });
 
         return [
-            'totalComplaints'    => $totalComplaints,
-            'openCount'          => $openCount,
-            'closedCount'        => $closedCount,
-            'rejectedCount'      => $rejectedCount,
-            'filteredCost'       => $filteredCost,
-            'allTimeCost'        => $allTimeCost,
+            'totalComplaints' => $totalComplaints,
+            'openCount' => $openCount,
+            'closedCount' => $closedCount,
+            'rejectedCount' => $rejectedCount,
+            'filteredCost' => $filteredCost,
+            'allTimeCost' => $allTimeCost,
             'myPendingApprovals' => $myPendingApprovals,
-            'recentComplaints'   => $recentComplaints,
-            'charts'             => [
+            'recentComplaints' => $recentComplaints,
+            'charts' => [
                 'trend' => [
-                    'labels'   => $trendLabels,
-                    'total'    => $trendTotal,
-                    'closed'   => $trendClosed,
+                    'labels' => $trendLabels,
+                    'total' => $trendTotal,
+                    'closed' => $trendClosed,
                     'rejected' => $trendRejected,
                 ],
                 'resolution' => [
@@ -351,11 +381,15 @@ class Dashboard extends Component
                 ],
                 'categories' => [
                     'labels' => $topCategories->pluck('name')->values()->all(),
-                    'series' => $topCategories->pluck('total')->map(fn($v) => (int)$v)->values()->all(),
+                    'series' => $topCategories->pluck('total')->map(fn ($v) => (int) $v)->values()->all(),
                 ],
                 'factors' => [
                     'labels' => $topProblemFactors->pluck('name')->values()->all(),
-                    'series' => $topProblemFactors->pluck('total')->map(fn($v) => (int)$v)->values()->all(),
+                    'series' => $topProblemFactors->pluck('total')->map(fn ($v) => (int) $v)->values()->all(),
+                ],
+                'departments' => [
+                    'labels' => $topDepartments->pluck('name')->values()->all(),
+                    'series' => $topDepartments->pluck('total')->map(fn ($v) => (int) $v)->values()->all(),
                 ],
             ],
         ];

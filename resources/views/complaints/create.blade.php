@@ -28,6 +28,27 @@
             class="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             @csrf
 
+            <!-- Tipe Keluhan -->
+            <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Tipe Keluhan *</label>
+                <div class="flex flex-wrap gap-4">
+                    <label
+                        class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
+                        <input type="radio" name="complaint_type" value="reguler" required
+                            @checked(old('complaint_type', 'reguler') === 'reguler')
+                            class="text-indigo-600 focus:ring-indigo-500">
+                        <span>Reguler</span>
+                    </label>
+                    <label
+                        class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
+                        <input type="radio" name="complaint_type" value="project" required
+                            @checked(old('complaint_type') === 'project')
+                            class="text-indigo-600 focus:ring-indigo-500">
+                        <span>Project</span>
+                    </label>
+                </div>
+            </div>
+
             <!-- Informasi Header Dokumen -->
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
@@ -108,14 +129,55 @@
             <hr class="border-gray-200 dark:border-zinc-800">
 
             <!-- Bagian A: Keluhan Customer -->
-            <div class="space-y-4">
-                <h2 class="text-base font-semibold text-gray-900 dark:text-white">A. Keluhan Customer</h2>
-                <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Deskripsi Keluhan
-                        *</label>
-                    <textarea name="customer_complaint_desc" rows="3" required placeholder="Contoh: Ada kawat las yang lepas 1 panel"
-                        class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800">{{ old('customer_complaint_desc') }}</textarea>
+            <div class="space-y-4" x-data="{
+                complaints: [{ title: '', description: '' }],
+                addComplaint() { this.complaints.push({ title: '', description: '' }); },
+                removeComplaint(index) { if (this.complaints.length > 1) this.complaints.splice(index, 1); }
+            }">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-gray-900 dark:text-white">A. Keluhan Customer *</h2>
+                    <button type="button" @click="addComplaint()"
+                        class="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100">
+                        + Tambah Keluhan
+                    </button>
                 </div>
+
+                <div class="space-y-3">
+                    <template x-for="(entry, index) in complaints" :key="index">
+                        <div class="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-200"
+                                    x-text="`Keluhan #${index + 1}`"></span>
+                                <button type="button" @click="removeComplaint(index)" x-show="complaints.length > 1"
+                                    class="cursor-pointer text-xs font-semibold text-rose-600 hover:underline">
+                                    Hapus Keluhan
+                                </button>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Judul Keluhan *</label>
+                                <input type="text" :name="`customer_complaints[${index}][title]`" x-model="entry.title" required
+                                    placeholder="Contoh: Kawat las lepas pada panel mesh"
+                                    class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800">
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Gambar Keluhan (Opsional - JPG/PNG/WEBP, Maks. 5MB)</label>
+                                <input type="file" :name="`customer_complaints[${index}][image]`"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    class="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300">
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Deskripsi Keluhan</label>
+                                <textarea :name="`customer_complaints[${index}][description]`" x-model="entry.description" rows="3"
+                                    placeholder="Uraikan detail keluhan customer..."
+                                    class="w-full rounded-lg border-gray-300 text-sm dark:border-zinc-700 dark:bg-zinc-800"></textarea>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
                 <div>
                     <label class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Hal yang Diminta
                         Customer</label>

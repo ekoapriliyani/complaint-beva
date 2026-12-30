@@ -20,6 +20,10 @@
                     wire:navigate>
                     {{ __('Dashboard') }}
                 </flux:sidebar.item>
+
+                <flux:sidebar.item icon="tv" :href="route('dashboard.tv')" target="_blank" rel="noopener noreferrer">
+                    {{ __('Dashboard Mode TV') }}
+                </flux:sidebar.item>
             </flux:sidebar.group>
 
             <flux:sidebar.group :heading="__('Complaint Handling')" class="grid">
@@ -54,6 +58,11 @@
                             {{ __('Departemen & Hak Akses') }}
                         </flux:sidebar.item>
                     @endif
+
+                    <flux:sidebar.item icon="bell-alert" :href="route('notifications.settings.index')"
+                        :current="request()->routeIs('notifications.settings.*')" wire:navigate>
+                        {{ __('Pengaturan Notifikasi') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             @endif
         </flux:sidebar.nav>

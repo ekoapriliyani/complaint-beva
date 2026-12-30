@@ -22,14 +22,22 @@
             </p>
         </div>
 
-        @if (auth()->user()->canAccess('complaints.create'))
-            <div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('dashboard.tv') }}" target="_blank" rel="noopener noreferrer"
+                class="shadow-xs inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                Mode TV
+            </a>
+
+            @if (auth()->user()->canAccess('complaints.create'))
                 <a href="{{ route('complaints.create') }}" wire:navigate
                     class="shadow-xs inline-flex items-center rounded-lg bg-[#940707] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#800000]">
                     + Input Complain Baru
                 </a>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
     <!-- Filter Bar Rentang Tanggal & Preset -->
@@ -73,7 +81,7 @@
                         class="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 focus:border-[#940707] focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200">
                 </div>
 
-                @if ($startDate || $endDate)
+                @if ($startDate || $endDate || $complaintType !== 'all')
                     <button type="button" wire:click="resetFilters"
                         class="cursor-pointer rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100 dark:border-zinc-700 dark:text-gray-300 dark:hover:bg-zinc-800">
                         Reset
@@ -84,6 +92,28 @@
                     Memuat...
                 </span>
             </div>
+        </div>
+
+        <!-- Filter Tipe Keluhan -->
+        <div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-3 dark:border-zinc-800">
+            <span class="mr-1 text-xs font-semibold text-gray-500 dark:text-gray-400">Tipe Keluhan:</span>
+
+            @php
+                $complaintTypes = [
+                    'all' => 'Semua Tipe',
+                    'reguler' => 'Reguler',
+                    'project' => 'Project',
+                ];
+            @endphp
+
+            @foreach ($complaintTypes as $typeKey => $typeLabel)
+                <button type="button" wire:click="applyComplaintType('{{ $typeKey }}')"
+                    class="{{ $complaintType === $typeKey
+                        ? 'bg-[#940707] text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-700' }} cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition">
+                    {{ $typeLabel }}
+                </button>
+            @endforeach
         </div>
     </div>
 
@@ -262,8 +292,19 @@
         </div>
     </div>
 
-    <!-- Baris 3: 3 Grafik Distribusi (Kategori, Faktor 4M, Keputusan Penyelesaian) -->
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Baris 3: 4 Grafik Distribusi (Departemen PIC, Kategori, Faktor 4M, Keputusan Penyelesaian) -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <!-- Complain Berdasarkan Departemen (PIC) -->
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <h2
+                class="mb-2 border-b border-gray-100 pb-2.5 text-sm font-bold text-gray-900 dark:border-zinc-800 dark:text-white">
+                Complain Berdasarkan Departemen (PIC)
+            </h2>
+            <div wire:ignore>
+                <div x-ref="departmentChart" class="min-h-[240px] w-full"></div>
+            </div>
+        </div>
+
         <!-- Top Kategori Keluhan -->
         <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <h2
@@ -437,7 +478,7 @@
                 });
                 this.instances = {};
 
-                ['trendChart', 'categoryChart', 'factorChart', 'resolutionChart'].forEach(ref => {
+                ['trendChart', 'departmentChart', 'categoryChart', 'factorChart', 'resolutionChart'].forEach(ref => {
                     if (this.$refs[ref]) {
                         this.$refs[ref].innerHTML = '';
                     }
@@ -548,7 +589,71 @@
                     this.instances.trend.render();
                 }
 
-                // 2. Top Kategori Horizontal Bar
+                // 2. Complain Berdasarkan Departemen (PIC) Horizontal Bar
+                if (this.$refs.departmentChart) {
+                    const hasDept = this.data.departments && this.data.departments.labels.length > 0;
+                    this.instances.department = new ApexCharts(this.$refs.departmentChart, {
+                        chart: {
+                            type: 'bar',
+                            height: 240,
+                            background: 'transparent',
+                            fontFamily: 'inherit',
+                            animations: {
+                                enabled: true,
+                                speed: 300
+                            },
+                            toolbar: {
+                                show: false
+                            }
+                        },
+                        theme: {
+                            mode: theme.mode
+                        },
+                        colors: ['#4f46e5'],
+                        plotOptions: {
+                            bar: {
+                                horizontal: true,
+                                barHeight: '55%',
+                                borderRadius: 4
+                            }
+                        },
+                        dataLabels: {
+                            enabled: true,
+                            style: {
+                                fontSize: '11px'
+                            }
+                        },
+                        series: [{
+                            name: 'Jumlah Kasus',
+                            data: hasDept ? this.data.departments.series : [0]
+                        }],
+                        xaxis: {
+                            categories: hasDept ? this.data.departments.labels : ['Belum ada data'],
+                            decimalsInFloat: 0,
+                            labels: {
+                                style: {
+                                    colors: theme.textColor,
+                                    fontSize: '11px'
+                                }
+                            }
+                        },
+                        yaxis: {
+                            labels: {
+                                style: {
+                                    colors: theme.textColor,
+                                    fontSize: '11px'
+                                }
+                            }
+                        },
+                        grid: {
+                            borderColor: theme.gridColor,
+                            strokeDashArray: 4
+                        }
+                    });
+                    this.instances.department.render();
+                }
+
+                // 3. Top Kategori Horizontal Bar
                 if (this.$refs.categoryChart) {
                     const hasCat = this.data.categories.labels.length > 0;
                     this.instances.category = new ApexCharts(this.$refs.categoryChart, {

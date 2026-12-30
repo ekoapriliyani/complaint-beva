@@ -1,10 +1,12 @@
 <?php
 
-use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ComplaintController;
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\MasterDataController;
+use App\Http\Controllers\NotificationSettingController;
 use App\Http\Controllers\UserManagementController;
 use App\Livewire\Dashboard;
+use App\Livewire\DashboardTv;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -15,6 +17,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/dashboard/tv', DashboardTv::class)->name('dashboard.tv');
 
     Route::prefix('complaints')->name('complaints.')->group(function () {
         Route::get('/', [ComplaintController::class, 'index'])->name('index');
@@ -30,6 +33,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/{complaint}/investigate', [ComplaintController::class, 'investigate'])->name('investigate');
         Route::put('/{complaint}/finance', [ComplaintController::class, 'financeCheck'])->name('finance');
         Route::post('/{complaint}/approve/{approval}', [ComplaintController::class, 'approve'])->name('approve');
+        Route::post('/{complaint}/unapprove/{approval}', [ComplaintController::class, 'unapprove'])->name('unapprove');
         Route::put('/{complaint}/close', [ComplaintController::class, 'closeCase'])->name('close');
 
         Route::get('/{complaint}/pdf/complain', [ComplaintController::class, 'printComplainPdf'])->name('pdf.complain');
@@ -55,6 +59,12 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/departments/{department}', [DepartmentController::class, 'update'])->name('departments.update');
     Route::delete('/departments/{department}', [DepartmentController::class, 'destroy'])->name('departments.destroy');
     Route::post('/departments/permissions', [DepartmentController::class, 'syncPermissions'])->name('departments.permissions.sync');
+
+    // Pengaturan Notifikasi (WhatsApp API & Email SMTP)
+    Route::get('/notifications/settings', [NotificationSettingController::class, 'index'])->name('notifications.settings.index');
+    Route::put('/notifications/settings', [NotificationSettingController::class, 'update'])->name('notifications.settings.update');
+    Route::post('/notifications/settings/test-wa', [NotificationSettingController::class, 'testWhatsApp'])->name('notifications.settings.test-wa');
+    Route::post('/notifications/settings/test-email', [NotificationSettingController::class, 'testEmail'])->name('notifications.settings.test-email');
 });
 
-require __DIR__ . '/settings.php';
+require __DIR__.'/settings.php';

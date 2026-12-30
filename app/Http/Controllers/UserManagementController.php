@@ -41,7 +41,7 @@ class UserManagementController extends Controller
             ->withQueryString();
 
         return view('users.index', [
-            'users'       => $users,
+            'users' => $users,
             'departments' => $this->availableDepartments(),
         ]);
     }
@@ -51,12 +51,14 @@ class UserManagementController extends Controller
         abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         $validated = $request->validate([
-            'name'       => 'required|string|max:255',
-            'email'      => 'required|email|max:255|unique:users,email',
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'whatsapp_number' => 'nullable|string|max:30',
+            'receive_notifications' => 'nullable|boolean',
             'department' => ['required', 'string', Rule::in(array_keys($this->availableDepartments()))],
-            'position'   => 'nullable|string|max:100',
-            'password'   => 'required|string|min:6|confirmed',
-            'signature'  => 'nullable|file|mimes:png|max:2048',
+            'position' => 'nullable|string|max:100',
+            'password' => 'required|string|min:6|confirmed',
+            'signature' => 'nullable|file|mimes:png|max:2048',
         ]);
 
         $signaturePath = null;
@@ -65,11 +67,13 @@ class UserManagementController extends Controller
         }
 
         User::create([
-            'name'           => $validated['name'],
-            'email'          => $validated['email'],
-            'department'     => $validated['department'],
-            'position'       => $validated['position'] ?? null,
-            'password'       => Hash::make($validated['password']),
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'whatsapp_number' => $validated['whatsapp_number'] ?? null,
+            'receive_notifications' => $request->boolean('receive_notifications'),
+            'department' => $validated['department'],
+            'position' => $validated['position'] ?? null,
+            'password' => Hash::make($validated['password']),
             'signature_path' => $signaturePath,
         ]);
 
@@ -81,23 +85,27 @@ class UserManagementController extends Controller
         abort_unless(auth()->user()->canAccess('users.manage'), 403, 'Anda tidak memiliki hak akses Manajemen User.');
 
         $validated = $request->validate([
-            'name'             => 'required|string|max:255',
-            'email'            => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'department'       => ['required', 'string', Rule::in(array_keys($this->availableDepartments()))],
-            'position'         => 'nullable|string|max:100',
-            'password'         => 'nullable|string|min:6|confirmed',
-            'signature'        => 'nullable|file|mimes:png|max:2048',
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'whatsapp_number' => 'nullable|string|max:30',
+            'receive_notifications' => 'nullable|boolean',
+            'department' => ['required', 'string', Rule::in(array_keys($this->availableDepartments()))],
+            'position' => 'nullable|string|max:100',
+            'password' => 'nullable|string|min:6|confirmed',
+            'signature' => 'nullable|file|mimes:png|max:2048',
             'remove_signature' => 'nullable|boolean',
         ]);
 
         $data = [
-            'name'       => $validated['name'],
-            'email'      => $validated['email'],
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'whatsapp_number' => $validated['whatsapp_number'] ?? null,
+            'receive_notifications' => $request->boolean('receive_notifications'),
             'department' => $validated['department'],
-            'position'   => $validated['position'] ?? null,
+            'position' => $validated['position'] ?? null,
         ];
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
         }
 
